@@ -571,6 +571,13 @@ async function registerPush(){
   }catch(e){ console.warn("push",e); }
 }
 
+/* Tell everyone else (by notification) about a Ho, a present, a sing-along or a shared sticker. */
+function tell(type,extra){
+  if(!online||!S) return;
+  DB.collection("events").add(Object.assign({type,name:S.name,pid:pid(S.name),at:Date.now()},extra||{})).catch(()=>{});
+}
+function tellSticker(k){ S.shared=S.shared||[]; if(S.shared.includes(k)) return; S.shared.push(k); save(); tell("sticker"); }
+
 /* Each player's game is also kept online under their name, so a new phone can pick it up. */
 let pushT=null;
 function backup(){
@@ -614,7 +621,7 @@ function tap(i){
   if(c.m[i]){open(S).forEach(o=>same(o,it.t).forEach(j=>o.m[j]=0));save();render();return;}
   if(it.s) dialog(`<div class="song">♪ ${esc(it.t)} ♪</div><h2>Sing it!</h2><p>Sing it out loud to claim this square!</p>
     <div class="btns"><button class="gold" id="yes" type="button">I sang it</button><button class="ghost" id="no" type="button">Not yet</button></div>`,
-    ()=>{$("yes").onclick=()=>{close();mark(c,i);};$("no").onclick=close;});
+    ()=>{$("yes").onclick=()=>{close();const song=it.t;mark(c,i);S.sung=S.sung||[];if(!S.sung.includes(song)){S.sung.push(song);save();tell("sing",{song});}};$("no").onclick=close;});
   else mark(c,i);
 }
 function mark(c,i){
@@ -625,6 +632,7 @@ function mark(c,i){
   const startB=S.bingos; let nk=null;
   wins.forEach(o=>{o.done="bingo";o.doneAt=now;S.bingos++;o.ho=S.bingos;const k=unlock(S,now,"bingo");if(nk==null)nk=k;});
   view=nk; undo=before; pickView(); save(); render();
+  const r=S.bingos%PER_PRESENT; tell(Math.floor(S.bingos/PER_PRESENT)>Math.floor(startB/PER_PRESENT)?"present":"ho",{n:r});
   celebrate(wins.map(o=>o.k),nk,startB,c.k);
 }
 function celebrate(ks,nk,startB,from){
@@ -717,9 +725,9 @@ async function showSticker(k){
     <div class="btns">${canShare?'<button class="gold" id="shr" type="button">Share my Ho</button>':''}<button class="${canShare?'ghost':'gold'}" id="cpy" type="button">Copy my Ho</button><button class="ghost" id="no" type="button">Done</button></div>
     <p id="cmsg" role="status" style="font-size:16px;min-height:1.2em"></p>`,
     ()=>{$("no").onclick=close;
-    if($("shr")) $("shr").onclick=()=>navigator.share({files:[file],title:"The Game of Ho's"}).catch(()=>{});
+    if($("shr")) $("shr").onclick=()=>navigator.share({files:[file],title:"The Game of Ho's"}).then(()=>tellSticker(k)).catch(()=>{});
     $("cpy").onclick=async()=>{
-      try{await navigator.clipboard.write([new ClipboardItem({"image/png":blob})]);$("cmsg").textContent="Copied! Go tell the group about your Ho.";}
+      try{await navigator.clipboard.write([new ClipboardItem({"image/png":blob})]);$("cmsg").textContent="Copied! Go tell the group about your Ho.";tellSticker(k);}
       catch(e){$("cmsg").textContent="Your phone didn't allow copying here. Take a screenshot instead.";}
     };}, true);
 }

@@ -40,6 +40,15 @@ service cloud.firestore {
         && request.resource.data.pid.size() <= 100;
       allow read, delete: if false;
     }
+    // Things players do that ping everyone else (sent by the Cloud Function).
+    match /events/{id} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['type', 'name', 'pid', 'at', 'n', 'song'])
+        && request.resource.data.type in ['ho', 'present', 'sing', 'sticker']
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 30;
+      allow read, update, delete: if false;
+    }
     // Reading this tells the page the signed-in person is the admin.
     match /meta/{id} {
       allow read, write: if isAdmin();

@@ -1,0 +1,27 @@
+name: Deploy notification sender
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["functions/**", "firebase.json"]
+concurrency: deploy-functions
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+        working-directory: functions
+      - name: Deploy to Firebase
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          npx --yes firebase-tools@15 deploy --only functions --project gameofhos --non-interactive --force
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/sa.json"
