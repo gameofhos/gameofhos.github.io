@@ -140,6 +140,7 @@ main{max-width:620px;margin:0 auto;padding:14px max(10px,env(safe-area-inset-rig
 <script src="vendor/firebase-app-compat.js"></script>
 <script src="vendor/firebase-auth-compat.js"></script>
 <script src="vendor/firebase-firestore-compat.js"></script>
+<script src="vendor/firebase-messaging-compat.js"></script>
 <script src="config.js"></script>
 <script>
 {
@@ -318,7 +319,7 @@ function load(name,gen){
 async function begin(name,gen,tryRemote){
   let s=store.get(KEY+norm(name)+":"+gen);
   if(!(s&&s.v===1)&&tryRemote){ $("app").innerHTML='<p class="empty">Looking for your game…</p>'; s=await remoteState(name); }
-  S=(s&&s.v===1)?s:fresh(name,gen); advance(S); pickView(); save(); render(); applyBonus();
+  S=(s&&s.v===1)?s:fresh(name,gen); advance(S); pickView(); save(); render(); applyBonus(); registerPush();
 }
 function pickView(){
   const op=open(S).sort((a,b)=>a.at-b.at);
@@ -387,6 +388,7 @@ function render(){
       <div class="stat"><b>${toGo}</b><span>to Ho Ho Ho</span></div>
     </div>
     <div class="next">${nextTxt}</div>
+    ${pushBanner()}
     ${card}
     ${done.length?`<div class="history">Finished cards${retired?` (${retired} retired)`:''}. Tap one to look at it.<div class="chips">${done.map(d=>`<button class="chip${d.done==='bingo'?' win':''}" type="button" data-p="${d.k}" aria-current="${d.k===view}">Card ${d.k}: ${d.done==='bingo'?'Ho!':'retired'}</button>`).join('')}</div></div>`:''}
     <div class="tools">
@@ -399,6 +401,7 @@ function render(){
   if($("back"))$("back").onclick=()=>{view=null;pickView();render();};
   if($("pstk"))$("pstk").onclick=()=>showSticker(c.k);
   app.querySelectorAll(".sq[data-i]").forEach(b=>b.onclick=()=>tap(+b.dataset.i));
+  if($("pushon"))$("pushon").onclick=turnOnPush;
   $("newc").onclick=askNew; if($("opn"))$("opn").onclick=openHourly; if($("swp"))$("swp").onclick=()=>askSwap(c.k); if($("skip"))$("skip").onclick=()=>{S.skew=(S.skew||0)+HOUR;save();tickNow();}; $("swap").onclick=()=>{S=null;view=null;render();};
 }
 
@@ -535,9 +538,37 @@ function initOnline(){
       if(!u){ ME=null; online=false; AUTH.signInAnonymously().catch(()=>authOk()); return; }
       ME=u; online=true; ADMIN=false;
       if(!u.isAnonymous){ try{ await DB.doc("meta/admin").get(); ADMIN=true; }catch(e){ ADMIN=false; } }
-      listen(); authOk(); backup(); refresh();
+      listen(); authOk(); backup(); registerPush(); refresh();
     });
   }catch(e){ console.warn(e); authOk(); }
+}
+
+/* ---------- Notifications (home screen app only on iPhone/iPad) ---------- */
+const TZ = (()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||""}catch(e){return ""}})();
+const STANDALONE = matchMedia("(display-mode: standalone)").matches || navigator.standalone===true;
+const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+let MSG=null;
+function pushSupported(){
+  try{ return !!(window.FIREBASE_VAPID_KEY && online && "Notification" in window && "serviceWorker" in navigator && "PushManager" in window && firebase.messaging && firebase.messaging.isSupported()); }catch(e){ return false; }
+}
+function pushBanner(){
+  if(!S||!window.FIREBASE_VAPID_KEY) return '';
+  if(IOS&&!STANDALONE) return `<div class="next">Tip: add this game to your Home Screen (tap Share, then Add to Home Screen) and play from there to get a ping when your next card is ready.</div>`;
+  if(!pushSupported()||Notification.permission!=="default") return '';
+  return `<div class="next"><b>Want a ping when your next card is ready?</b><br><button class="gold" id="pushon" type="button" style="margin-top:8px">Turn on notifications</button></div>`;
+}
+async function turnOnPush(){
+  try{ const p=await Notification.requestPermission(); if(p==="granted") await registerPush(); }catch(e){}
+  render();
+}
+async function registerPush(){
+  if(!S||!pushSupported()||Notification.permission!=="granted") return;
+  try{
+    const reg=await navigator.serviceWorker.ready;
+    MSG=MSG||firebase.messaging();
+    const token=await MSG.getToken({vapidKey:window.FIREBASE_VAPID_KEY,serviceWorkerRegistration:reg});
+    if(token) await DB.doc("tokens/"+token).set({pid:pid(S.name),name:S.name,tz:TZ,at:Date.now()});
+  }catch(e){ console.warn("push",e); }
 }
 
 /* Each player's game is also kept online under their name, so a new phone can pick it up. */
@@ -547,7 +578,7 @@ function backup(){
   clearTimeout(pushT);
   pushT=setTimeout(()=>{ const s=S; if(!s) return;
     const last=s.cards.filter(c=>c.done==="bingo").reduce((a,c)=>Math.max(a,c.doneAt||0),0);
-    DB.doc("players/"+pid(s.name)).set({name:s.name,gen:s.gen,hos:s.bingos,presents:Math.floor(s.bingos/PER_PRESENT),hoAt:last,state:JSON.stringify(s),updatedAt:Date.now()}).catch(()=>{});
+    DB.doc("players/"+pid(s.name)).set({name:s.name,gen:s.gen,hos:s.bingos,presents:Math.floor(s.bingos/PER_PRESENT),hoAt:last,readyAt:(s.readyAt||0)-(s.skew||0),open:open(s).length,tz:TZ,state:JSON.stringify(s),updatedAt:Date.now()}).catch(()=>{});
   },1200);
 }
 async function remoteState(name){
@@ -732,7 +763,7 @@ function start(){
   if(last&&last.name) begin(last.name,last.gen||0,true); else render();
 }
 window.addEventListener("hashchange",()=>{if(location.hash==="#admin")go("admin");});
-window.__bingo={get S(){return S},showSticker,advance,layout,ITEMS,get LIST(){return LIST},get online(){return online},get ADMIN(){return ADMIN},get BONUS(){return BONUS}};
+window.__bingo={get S(){return S},showSticker,advance,layout,ITEMS,get LIST(){return LIST},get online(){return online},get ADMIN(){return ADMIN}};
 start();
 if("serviceWorker" in navigator&&location.protocol==="https:") navigator.serviceWorker.register("sw.js").catch(()=>{});
 }

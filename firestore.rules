@@ -32,6 +32,14 @@ service cloud.firestore {
       allow read: if signedIn();
       allow write: if isAdmin();
     }
+    // Phones that turned on notifications. Only the sender (server) reads them.
+    match /tokens/{token} {
+      allow create, update: if signedIn()
+        && request.resource.data.keys().hasOnly(['pid', 'name', 'tz', 'at'])
+        && request.resource.data.pid is string
+        && request.resource.data.pid.size() <= 100;
+      allow read, delete: if false;
+    }
     // Reading this tells the page the signed-in person is the admin.
     match /meta/{id} {
       allow read, write: if isAdmin();
