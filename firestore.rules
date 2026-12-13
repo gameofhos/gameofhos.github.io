@@ -1,0 +1,40 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() {
+      return signedIn() && request.auth.token.email == "ADMIN_EMAIL_GOES_HERE"
+        && request.auth.token.email_verified == true;
+    }
+    // The item list: everyone reads; players can only suggest (pending); Andy approves and edits.
+    match /items/{id} {
+      allow read: if signedIn();
+      allow create: if isAdmin() || (signedIn()
+        && request.resource.data.status == "pending"
+        && request.resource.data.inPlay == false
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 60);
+      allow update, delete: if isAdmin();
+    }
+    // One doc per player name: Ho count for the leaderboard plus a backup of their game.
+    match /players/{id} {
+      allow read: if signedIn();
+      allow create, update: if signedIn()
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 30
+        && request.resource.data.state is string
+        && request.resource.data.state.size() < 400000;
+      allow delete: if isAdmin();
+    }
+    // Bonus cards: only Andy sends them.
+    match /bonus/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+    // Reading this tells the page the signed-in person is the admin.
+    match /meta/{id} {
+      allow read, write: if isAdmin();
+    }
+  }
+}
