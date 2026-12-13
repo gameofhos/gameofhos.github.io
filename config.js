@@ -8,3 +8,5 @@ window.FIREBASE_CONFIG = {
   messagingSenderId: "396160147650",
   appId: "1:396160147650:web:9a61b44ff71bfb14d15b5b"
 };
+/* Public key for push notifications (Firebase Cloud Messaging, Web Push certificate). */
+window.FIREBASE_VAPID_KEY = "BKtUgvuE6Wu1qYrl0sR7LZBm_EtR19hP_srxQLLYXrqb99szEWdLMdYkj-km_NhqIQAumwr9WhAMwwYP0xnIIxM";
