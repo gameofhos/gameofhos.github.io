@@ -25,6 +25,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 .lights{height:22px;background:radial-gradient(circle at 50% 75%,var(--c1) 5px,transparent 6px) 0 0/48px 22px,radial-gradient(circle at 50% 75%,var(--c2) 5px,transparent 6px) 16px 0/48px 22px,radial-gradient(circle at 50% 75%,var(--c3) 5px,transparent 6px) 32px 0/48px 22px,linear-gradient(#0000 6px,#1d1d1d 6px 8px,#0000 8px);--c1:#ff4d4d;--c2:var(--gold);--c3:#5fe08a}
 header{background:var(--red);padding:6px max(16px,env(safe-area-inset-left)) 14px;text-align:center;border-bottom:4px solid var(--gold)}
 h1{font:700 clamp(34px,8vw,52px)/1.05 "Mountains of Christmas",Georgia,serif;margin:4px 0 0;color:var(--gold);text-shadow:0 2px 0 var(--red2)}
+header h1{cursor:pointer;-webkit-user-select:none;user-select:none;touch-action:manipulation}
 .who{color:var(--snow);font-weight:700;margin-top:2px}
 main{max-width:620px;margin:0 auto;padding:14px max(10px,env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
@@ -486,21 +487,33 @@ function renderBoard(){
 function renderAdmin(){
   const g=ME&&!ME.isAnonymous;
   let body;
-  if(!online) body=`<p class="warn">The admin screen needs the online version of the game.</p>`;
-  else if(!g) body=`<p>Sign in with Andy's Google account to send bonus cards and check suggestions.</p><button class="gold" id="gin" type="button">Sign in with Google</button><p class="msg" id="gmsg"></p>`;
-  else if(!ADMIN) body=`<p>${esc(ME.email||"This account")} isn't the game's admin.</p><button class="ghost" id="gout" type="button">Sign out</button>`;
+  if(!online) body=`<p class="warn">The admin screen needs an internet connection.</p>`;
+  else if(!ADMIN) body=`<form id="cf"><label for="cc">Admin code<input type="password" id="cc" maxlength="40" autocomplete="off" placeholder="Andy's admin code"></label>
+      <button class="gold" type="submit">Unlock admin on this phone</button><div class="msg" id="cmsg2" role="status"></div></form>
+      <p>Or sign in with Andy's Google account${STANDALONE?' (works best in Safari, not the home screen app)':''}:</p>
+      <button class="ghost" id="gin" type="button">Sign in with Google</button>${g?` <button class="small" id="gout" type="button">Sign out ${esc(ME.email||'')}</button>`:''}<p class="msg" id="gmsg"></p>`;
   else body=`<form id="bf"><label for="bn">Note with the bonus card (optional)<input type="text" id="bn" maxlength="80" placeholder="Merry Christmas!"></label>
       <button class="gold" type="submit">Send everyone a bonus card</button><div class="msg" id="bmsg" role="status"></div></form>
       <p>${BONUS.length} bonus card${BONUS.length===1?'':'s'} sent so far. Players who started after a bonus don't get it.</p>
       <p>${PENDING.length?`<button class="gold" type="button" id="gl">${PENDING.length} suggestion${PENDING.length===1?'':'s'} to check</button>`:'No suggestions waiting.'}</p>
-      <p>Signed in as ${esc(ME.email)}. <button class="small" id="gout" type="button">Sign out</button></p>`;
+      ${g?`<form id="sf2"><label for="sc">Admin code for your other phones and the home screen app<input type="text" id="sc" maxlength="40" autocomplete="off" placeholder="Pick a code"></label>
+      <button class="ghost" type="submit">Save admin code</button><div class="msg" id="smsg" role="status"></div></form>
+      <p>Signed in as ${esc(ME.email)}. <button class="small" id="gout" type="button">Sign out</button></p>`:'<p>This phone is unlocked as admin.</p>'}`;
   $("app").innerHTML=`<div class="ed"><h2>Admin</h2>${body}</div>`;
-  if($("gin")) $("gin").onclick=()=>AUTH.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e=>{$("gmsg").textContent="Sign-in didn't finish. If you opened the game from the home screen, try this page in Safari.";});
+  if($("gin")) $("gin").onclick=()=>AUTH.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e=>{$("gmsg").textContent=STANDALONE?"Google sign-in doesn't work well inside the home screen app. Use your admin code instead.":"Sign-in didn't finish. Try again.";});
   if($("gout")) $("gout").onclick=()=>{ADMIN=false;AUTH.signOut();};
   if($("gl")) $("gl").onclick=()=>go("list");
+  if($("cf")) $("cf").onsubmit=async e=>{e.preventDefault();const c=$("cc").value.trim();if(!c)return;
+    try{ await DB.doc("admins/"+ME.uid).set({code:c,at:Date.now()}); await checkAdmin(); if(!ADMIN) throw 0; document.activeElement.blur(); renderNav(); render(); }
+    catch(err){ $("cmsg2").textContent="That code didn't work."; }};
+  if($("sf2")) $("sf2").onsubmit=e=>{e.preventDefault();const c=$("sc").value.trim();if(c.length<4){$("smsg").textContent="Use at least 4 characters.";return;}
+    DB.doc("meta/code").set({code:c,at:Date.now()}).then(()=>{$("smsg").textContent="Saved. Tap the game's title 5 times on any phone to enter it.";$("sc").value="";}).catch(()=>{$("smsg").textContent="That didn't save.";});};
   if($("bf")) $("bf").onsubmit=e=>{e.preventDefault();const b=e.target.querySelector("button");b.disabled=true;
     DB.collection("bonus").add({at:Date.now(),note:$("bn").value.trim()}).then(()=>{$("bmsg").textContent="Sent! Everyone's game gets a bonus card.";$("bn").value="";}).catch(()=>{$("bmsg").textContent="That didn't send. Try again.";}).finally(()=>b.disabled=false);};
 }
+async function checkAdmin(){ try{ await DB.doc("meta/admin").get(); ADMIN=true; }catch(e){ ADMIN=false; } }
+/* Hidden way in: tap the title 5 times. */
+{ let taps=0,tt=null; document.querySelector("header h1").addEventListener("click",()=>{ taps++; clearTimeout(tt); tt=setTimeout(()=>taps=0,2000); if(taps>=5){ taps=0; go("admin"); } }); }
 
 /* ---------- Online: Firebase ---------- */
 let DB=null, AUTH=null, ME=null, ADMIN=false, online=false, BOARD=[], PENDING=[], BONUS=[], unsub=[];
@@ -537,7 +550,7 @@ function initOnline(){
     AUTH.onAuthStateChanged(async u=>{
       if(!u){ ME=null; online=false; AUTH.signInAnonymously().catch(()=>authOk()); return; }
       ME=u; online=true; ADMIN=false;
-      if(!u.isAnonymous){ try{ await DB.doc("meta/admin").get(); ADMIN=true; }catch(e){ ADMIN=false; } }
+      await checkAdmin();
       listen(); authOk(); backup(); registerPush(); refresh();
     });
   }catch(e){ console.warn(e); authOk(); }

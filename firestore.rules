@@ -2,9 +2,14 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
-    function isAdmin() {
+    function googleAdmin() {
       return signedIn() && request.auth.token.email == "ADMIN_EMAIL_GOES_HERE"
         && request.auth.token.email_verified == true;
+    }
+    // Admin = Andy's Google account, or a phone unlocked with the admin code.
+    function isAdmin() {
+      return googleAdmin() || (signedIn()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
     }
     // The item list: everyone reads; players can only suggest (pending); Andy approves and edits.
     match /items/{id} {
@@ -48,6 +53,13 @@ service cloud.firestore {
         && request.resource.data.name is string
         && request.resource.data.name.size() <= 30;
       allow read, update, delete: if false;
+    }
+    // A phone unlocks admin by writing the right code (checked against meta/code, which only admins can read).
+    match /admins/{uid} {
+      allow create: if signedIn() && uid == request.auth.uid
+        && request.resource.data.code == get(/databases/$(database)/documents/meta/code).data.code;
+      allow read: if signedIn() && uid == request.auth.uid;
+      allow delete: if isAdmin();
     }
     // Reading this tells the page the signed-in person is the admin.
     match /meta/{id} {
