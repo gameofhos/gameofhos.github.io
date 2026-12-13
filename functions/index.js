@@ -7,7 +7,7 @@ const {initializeApp} = require("firebase-admin/app");
 const {getFirestore} = require("firebase-admin/firestore");
 const {getMessaging} = require("firebase-admin/messaging");
 const {setGlobalOptions} = require("firebase-functions/v2");
-const {onDocumentCreated} = require("firebase-functions/v2/firestore");
+const {onDocumentCreated, onDocumentUpdated} = require("firebase-functions/v2/firestore");
 const {onSchedule} = require("firebase-functions/v2/scheduler");
 
 initializeApp();
@@ -24,8 +24,9 @@ function localHour(tz, t) {
 }
 const quiet = (tz, t) => { const h = localHour(tz, t); return h >= QUIET_FROM || h < QUIET_TO; };
 
-async function allTokens(db) {
-  return (await db.collection("tokens").get()).docs.map(d => ({id: d.id, ...d.data()}));
+/* Phones signed up for notifications in one game. */
+async function gameTokens(db, g) {
+  return (await db.collection("tokens").where("game", "==", g).get()).docs.map(d => ({id: d.id, ...d.data()}));
 }
 
 /* Sends one message to each token; removes tokens for phones that uninstalled. */
@@ -72,31 +73,49 @@ function words(e) {
 }
 
 /* A player did something: tell everyone else. */
-exports.onEvent = onDocumentCreated("events/{id}", async ev => {
+exports.onEvent = onDocumentCreated("games/{g}/events/{id}", async ev => {
   const e = ev.data && ev.data.data(); if (!e) return;
   const w = words(e); if (!w) return;
   const db = getFirestore(), now = Date.now();
-  const list = (await allTokens(db)).filter(t => t.pid !== e.pid && !quiet(t.tz, now));
+  const list = (await gameTokens(db, ev.params.g)).filter(t => t.pid !== e.pid && !quiet(t.tz, now));
   const n = await send(db, getMessaging(), list, w.title, w.body, e.type);
   await ev.data.ref.update({sent: n, sentAt: now});
 });
 
 /* Andy sent a bonus card: tell everyone. */
-exports.onBonus = onDocumentCreated("bonus/{id}", async ev => {
+exports.onBonus = onDocumentCreated("games/{g}/bonus/{id}", async ev => {
   const b = ev.data && ev.data.data(); if (!b || b.notified) return;
   const db = getFirestore(), now = Date.now();
-  const list = (await allTokens(db)).filter(t => !quiet(t.tz, now));
-  const n = await send(db, getMessaging(), list, "Bonus card from Andy!",
+  const list = (await gameTokens(db, ev.params.g)).filter(t => !quiet(t.tz, now));
+  const from = String(b.from || "the host").slice(0, 30);
+  const n = await send(db, getMessaging(), list, `Bonus card from ${from}!`,
     b.note ? `“${String(b.note).slice(0, 80)}” Open the game to play it.` : "Everyone got an extra card. Open the game to play it.", "bonus");
   await ev.data.ref.update({notified: true, notifiedAt: now, sent: n});
 });
 
-/* Top of the hour: nudge players whose next card is ready (once per card). */
+/* The host ended the game: tell everyone who won. */
+exports.onGameEnd = onDocumentUpdated("games/{g}", async ev => {
+  const before = ev.data.before.data(), after = ev.data.after.data();
+  if (!after || before.endedAt || !after.endedAt) return;
+  const db = getFirestore(), g = ev.params.g;
+  const players = (await db.collection(`games/${g}/players`).get()).docs.map(d => d.data())
+    .sort((a, b) => (b.hos || 0) - (a.hos || 0) || (a.hoAt || 0) - (b.hoAt || 0));
+  const top = players[0];
+  const body = top && top.hos ? `${top.name} wins with ${top.hos} Ho${top.hos === 1 ? "" : "'s"}! Open the game for the final standings.` : "Open the game for the final standings.";
+  await send(db, getMessaging(), await gameTokens(db, g), "Game over! 🎄", body, "end");
+});
+
+/* Top of the hour: nudge players whose next card is ready (once per card), in games still running. */
 exports.hourly = onSchedule({schedule: "0 * * * *", timeZone: "America/Chicago"}, async () => {
   const db = getFirestore(), now = Date.now() + 60e3;  // a minute of slack for the clock
-  const tokens = await allTokens(db), byPid = {};
+  const games = (await db.collection("games").where("endedAt", "==", null).get()).docs
+    .filter(d => now - (d.data().createdAt || 0) < 7 * 24 * 3600e3);
+  for (const gd of games) await hourlyGame(db, gd.id, now);
+});
+async function hourlyGame(db, g, now) {
+  const tokens = await gameTokens(db, g), byPid = {};
   for (const t of tokens) (byPid[t.pid] = byPid[t.pid] || []).push(t);
-  for (const d of (await db.collection("players").get()).docs) {
+  for (const d of (await db.collection(`games/${g}/players`).get()).docs) {
     const p = d.data(), list = byPid[d.id];
     if (!list || !p.readyAt || p.readyAt > now || p.notifiedReady === p.readyAt) continue;
     if (now - (p.updatedAt || 0) > STALE || quiet(p.tz, now)) continue;
@@ -105,6 +124,6 @@ exports.hourly = onSchedule({schedule: "0 * * * *", timeZone: "America/Chicago"}
     await send(db, getMessaging(), list, "Your next card is ready!", body, "hourly");
     await d.ref.update({notifiedReady: p.readyAt});
   }
-});
+}
 
 exports._test = {words, quiet};

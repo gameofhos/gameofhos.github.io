@@ -6,12 +6,13 @@ service cloud.firestore {
       return signedIn() && request.auth.token.email == "ADMIN_EMAIL_GOES_HERE"
         && request.auth.token.email_verified == true;
     }
-    // Admin = Andy's Google account, or a phone unlocked with the admin code.
+    // Admin (Andy) = his Google account, or a phone unlocked with the admin code.
     function isAdmin() {
       return googleAdmin() || (signedIn()
         && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
     }
-    // The item list: everyone reads; players can only suggest (pending); Andy approves and edits.
+
+    // The item list is shared by all games: everyone reads; players suggest (pending); Andy approves and edits.
     match /items/{id} {
       allow read: if signedIn();
       allow create: if isAdmin() || (signedIn()
@@ -22,37 +23,70 @@ service cloud.firestore {
         && request.resource.data.text.size() <= 60);
       allow update, delete: if isAdmin();
     }
-    // One doc per player name: Ho count for the leaderboard plus a backup of their game.
-    match /players/{id} {
+
+    // A game: one host starts it, others join with its code, the host (or Andy) ends it.
+    match /games/{g} {
+      function game() { return get(/databases/$(database)/documents/games/$(g)).data; }
+      function isHost() {
+        return signedIn() && (game().hostUid == request.auth.uid
+          || exists(/databases/$(database)/documents/games/$(g)/hosts/$(request.auth.uid)));
+      }
+      function running() { return game().endedAt == null; }
+
       allow read: if signedIn();
-      allow create, update: if signedIn()
-        && request.resource.data.name is string
-        && request.resource.data.name.size() <= 30
-        && request.resource.data.state is string
-        && request.resource.data.state.size() < 400000;
+      allow create: if signedIn() && g.size() >= 4 && g.size() <= 8
+        && request.resource.data.keys().hasOnly(['hostUid', 'hostName', 'createdAt', 'endedAt'])
+        && request.resource.data.hostUid == request.auth.uid
+        && request.resource.data.endedAt == null;
+      allow update: if (isHost() || isAdmin())
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['endedAt', 'endedBy']);
       allow delete: if isAdmin();
+
+      // The host PIN, for hosting from another phone. Only hosts can read it.
+      match /private/{id} {
+        allow read: if isHost() || isAdmin();
+        allow create: if signedIn() && game().hostUid == request.auth.uid;
+      }
+      // Phones that entered the right host PIN.
+      match /hosts/{uid} {
+        allow read: if signedIn() && uid == request.auth.uid;
+        allow create: if signedIn() && uid == request.auth.uid
+          && request.resource.data.pin == get(/databases/$(database)/documents/games/$(g)/private/host).data.pin;
+      }
+      // One doc per player name: Ho count for the leaderboard plus a backup of their game.
+      match /players/{id} {
+        allow read: if signedIn();
+        allow create, update: if signedIn()
+          && request.resource.data.name is string
+          && request.resource.data.name.size() <= 30
+          && request.resource.data.state is string
+          && request.resource.data.state.size() < 400000;
+        allow delete: if isHost() || isAdmin();
+      }
+      // Bonus cards: the host (or Andy) sends them while the game is running.
+      match /bonus/{id} {
+        allow read: if signedIn();
+        allow create: if (isHost() || isAdmin()) && running();
+        allow update, delete: if isAdmin();
+      }
+      // Things players do that ping everyone else in the game (sent by the Cloud Function).
+      match /events/{id} {
+        allow create: if signedIn() && running()
+          && request.resource.data.keys().hasOnly(['type', 'name', 'pid', 'at', 'n', 'song'])
+          && request.resource.data.type in ['ho', 'present', 'sing', 'sticker']
+          && request.resource.data.name is string
+          && request.resource.data.name.size() <= 30;
+        allow read, update, delete: if false;
+      }
     }
-    // Bonus cards: only Andy sends them.
-    match /bonus/{id} {
-      allow read: if signedIn();
-      allow write: if isAdmin();
-    }
+
     // Phones that turned on notifications. Only the sender (server) reads them.
     match /tokens/{token} {
       allow create, update: if signedIn()
-        && request.resource.data.keys().hasOnly(['pid', 'name', 'tz', 'at'])
+        && request.resource.data.keys().hasOnly(['pid', 'name', 'game', 'tz', 'at'])
         && request.resource.data.pid is string
         && request.resource.data.pid.size() <= 100;
       allow read, delete: if false;
-    }
-    // Things players do that ping everyone else (sent by the Cloud Function).
-    match /events/{id} {
-      allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['type', 'name', 'pid', 'at', 'n', 'song'])
-        && request.resource.data.type in ['ho', 'present', 'sing', 'sticker']
-        && request.resource.data.name is string
-        && request.resource.data.name.size() <= 30;
-      allow read, update, delete: if false;
     }
     // A phone unlocks admin by writing the right code (checked against meta/code, which only admins can read).
     match /admins/{uid} {
@@ -61,7 +95,7 @@ service cloud.firestore {
       allow read: if signedIn() && uid == request.auth.uid;
       allow delete: if isAdmin();
     }
-    // Reading this tells the page the signed-in person is the admin.
+    // Reading meta/admin tells the page the person is the admin; meta/code holds the admin code.
     match /meta/{id} {
       allow read, write: if isAdmin();
     }
