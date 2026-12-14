@@ -908,6 +908,14 @@ function celebrate(ks,nk,startB,from){
 /* ---------- Trash talk: on-demand pings to the group (one every 90 seconds) ---------- */
 /* [button, notification title, notification body]; {n} = name, {h} = "3 Ho's". A random 4 show each time. */
 const TAUNTS = [
+  ["Ho Ho Hold up, I'm winning","{n} says hold up","{n} is winning. {h} and counting."],
+  ["Deck the halls, not me","{n} is in a feisty mood","Deck the halls, not {n}. {h} and climbing."],
+  ["Get in my sleigh","{n} has room in the sleigh","Buckle up. It's a bumpy ride. 🛷"],
+  ["I put the Ho in Holiday","{n} put the Ho in Holiday","{h} so far. You're welcome."],
+  ["Yule be sorry","{n} says yule be sorry","{h} and coming for your presents."],
+  ["My chestnuts are roasting","{n}'s chestnuts are roasting","Open fire. Stand back. 🔥"],
+  ["Rudolph has nothing on me","{n} is lighting the way","Rudolph has nothing on {n}'s {h}."],
+  ["Who wants a candy cane?","{n} is handing out candy canes","Suck on that. 🍬"],
   ["About to get a Ho… fo sho","{n} is about to get a Ho… fo sho","{n} has {h} and another one is coming. Fo sho."],
   ["Tell everyone about my Ho's","{n} is bragging about their Ho's","{n} has {h} and wants everyone to know it."],
   ["How many Ho's you got?","{n} wants to know how many Ho's you got","{n} has {h}. Can you top that?"],
@@ -1067,13 +1075,13 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)tickNow();
 
 /* ---------- Pep talk: one line on the game screen that reacts to how you're doing ---------- */
 const PEP={
-  one:["You're so close to a Ho.","One square. That's all that stands between you and a Ho.","Easy now. Don't finish too early.","It's right there. You can almost touch it."],
-  three:["You about to get a Ho… fo sho.","Things are heating up on this card.","Three in a row. Keep that rhythm going."],
-  none:["Man, you got no Ho's.","Zero Ho's. Grandma has more Ho's than you.","Still no Ho? Maybe lower your standards."],
-  just:["Look at you, getting some Ho action.","Ho secured. Act casual.","Smooth. Real smooth."],
-  present:["One more Ho and you get to unwrap something.","Ho Ho Ho is so close you can smell the wrapping paper."],
-  dry:["It's been a while, huh? Happens to the best of us.","Your Ho's have gone cold. Time to warm things up."],
-  any:["Eyes on the screen. Ho's don't find themselves.","Mark those squares like you mean it.","Somebody's getting lucky tonight. Could be you."]
+  one:["You're so close to a Ho.","One square. That's all that stands between you and a Ho.","Easy now. Don't finish too early.","It's right there. You can almost touch it.","Don't choke now. The whole family is watching.","Breathe. In through the nose, out through the Ho's.","Somebody say something on that list. Anything. Please."],
+  three:["You about to get a Ho… fo sho.","Things are heating up on this card.","Three in a row. Keep that rhythm going.","Three down. Two to go. Don't get cocky.","Ooh, this card likes you.","Half way there… and then some."],
+  none:["Man, you got no Ho's.","Zero Ho's. Grandma has more Ho's than you.","Still no Ho? Maybe lower your standards.","No Ho's? Bold strategy.","Your card is drier than last year's turkey.","Zero Ho's and still smiling. Respect."],
+  just:["Look at you, getting some Ho action.","Ho secured. Act casual.","Smooth. Real smooth.","That's a Ho. Take a bow.","Someone call Santa, we got a pro.","Fresh Ho. Still warm."],
+  present:["One more Ho and you get to unwrap something.","Ho Ho Ho is so close you can smell the wrapping paper.","Ho Ho Ho is so close. Somebody fetch a present.","Your next Ho comes with a gift. No pressure."],
+  dry:["It's been a while, huh? Happens to the best of us.","Your Ho's have gone cold. Time to warm things up.","Long time no Ho.","Your card misses you. Call it.","The Ho's will come back. They always do."],
+  any:["Eyes on the screen. Ho's don't find themselves.","Mark those squares like you mean it.","Somebody's getting lucky tonight. Could be you.","Ho's before woes.","Stay hydrated. Eggnog counts.","Every square is a chance at love. Or at least a Ho."]
 };
 let pepNow=null; const pepLast={};
 function pepLine(op,now){
@@ -1127,7 +1135,7 @@ window.addEventListener("hashchange",()=>{if(location.hash==="#admin")go("admin"
 window.__bingo={get S(){return S},showSticker,advance,layout,ITEMS,get LIST(){return LIST},get online(){return online},get ADMIN(){return ADMIN}};
 start();
 /* ---------- Updates: when a new version is published, reload (progress is saved on the phone and online) ---------- */
-const APP_VERSION = "2026-12-14.9";
+const APP_VERSION = "2026-12-14.10";
 let updating=false;
 async function checkUpdate(){
   if(updating||location.protocol!=="https:") return;
