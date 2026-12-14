@@ -6,6 +6,7 @@ window.ABROAD = {
   place: "Switzerland",
   flag: "🇨🇭",
   tz: /^Europe\/(Zurich|Busingen)$/,   // phones on Swiss time get the switch turned on by default
+  triviaPerHour: 10,   // pregame trivia released per hour for players abroad (their Christmas Eve evening is short)
 
   /* Home-list squares that players abroad don't get (US TV, football, our house). */
   dropCats: ["Football", "Commercials", "TV & Movies"],

@@ -1189,9 +1189,10 @@ function ensureCards(){
 function earnFree(){ if((S.free||0)>=PG.freeMax) return false; S.free=(S.free||0)+1; return true; }
 /* Trivia comes out a few questions at a time: perHour at the top of each hour from when the game was started,
    only between 8 AM and 10 PM on the phone's clock, until the cards start. Everyone in a game gets the same order. */
+const perHr = () => (AB&&S&&S.abroad&&AB.triviaPerHour)||PG.perHour||3;
 function triviaOrder(){ const a=PG.trivia.map((_,i)=>i), r=rng(hash("trivia|"+(S&&S.game||""))); for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
 function triviaReleased(){
-  const per=PG.perHour||3, end=Math.min(nowT(),startAt()); let t=floorHour((GAMEDOC&&GAMEDOC.createdAt)||nowT()), n=0;
+  const per=perHr(), end=Math.min(nowT(),startAt()); let t=floorHour((GAMEDOC&&GAMEDOC.createdAt)||nowT()), n=0;
   for(;t<=end&&n*per<PG.trivia.length;t+=HOUR){ const h=new Date(t).getHours(); if(h>=CARD_FROM&&h<CARD_TO) n++; }
   return Math.min(PG.trivia.length,n*per);
 }
@@ -1224,7 +1225,7 @@ function renderPre(){
   let tq;
   if(!triv&&triviaReleased()<PG.trivia.length){ nextTrivia(); }
   const nta=nextTriviaAt();
-  if(!triv) tq=nta?`<p>You're all caught up! ${PG.perHour||3} new questions come out at <b>${esc(dayClock(nta))}</b>.</p>`:triviaReleased()<PG.trivia.length?`<p>You're all caught up! That's all the trivia before the cards start.</p>`:`<p>You answered every question! 🎓</p>`;
+  if(!triv) tq=nta?`<p>You're all caught up! ${perHr()} new questions come out at <b>${esc(dayClock(nta))}</b>.</p>`:triviaReleased()<PG.trivia.length?`<p>You're all caught up! That's all the trivia before the cards start.</p>`:`<p>You answered every question! 🎓</p>`;
   else if(triv.pick==null) tq=`<p class="tq">${esc(triv.q)}</p><div class="topts">${triv.opts.map((o,k)=>`<button class="ghost" type="button" data-a="${k}">${esc(o.t)}</button>`).join('')}</div>`;
   else { const ok=triv.opts[triv.pick].ok, ans=triv.opts.find(o=>o.ok).t;
     tq=`<p class="tq">${esc(triv.q)}</p><p class="tres ${ok?'ok':'no'}">${ok?'Correct!':'Nope.'} ${ok?'':`It's “${esc(ans)}”.`}${triv.earned?' You earned a free square! ⭐':''}</p><button class="gold" id="tnext" type="button">Next question</button>`; }
@@ -1238,7 +1239,7 @@ function renderPre(){
     <div class="cdown"><span>The cards start in</span><b>${esc(untilText(startAt()))}</b><small>Christmas morning at ${esc(clock(startAt()))}, your time</small></div>
     <div class="next"><b>It's the pregame!</b> The cards start at <b>8 AM on Christmas morning</b>, your time (${esc(dayClock(startAt()))}). Until then, earn free squares: 1 for each challenge, and 1 for every ${PG.triviaPerFree} trivia answers you get right (up to ${PG.freeMax}). Use them on any square once the cards start, 1 per card.${full?'<br><b>You maxed out your free squares!</b> Keep playing for bragging rights.':''}</div>
     ${pushBanner()}
-    <section class="pgbox"><h3>Christmas trivia</h3><p class="pgsub">${PG.perHour||3} new questions every hour${nta?`. Next batch at ${esc(dayClock(nta))}`:''}.</p>${triv&&!full&&triv.pick==null?`<p class="pgsub">${toNext} more right for your next free square</p>`:''}${tq}</section>
+    <section class="pgbox"><h3>Christmas trivia</h3><p class="pgsub">${perHr()} new questions every hour${nta?`. Next batch at ${esc(dayClock(nta))}`:''}.</p>${triv&&!full&&triv.pick==null?`<p class="pgsub">${toNext} more right for your next free square</p>`:''}${tq}</section>
     <section class="pgbox"><h3>Challenges</h3><p class="pgsub">Honor system. Everyone gets a ping when you finish one.</p>
       ${chalPick.length?chalPick.map(i=>`<div class="chal"><span>${esc(PG.challenges[i])}</span><button class="gold" type="button" data-c="${i}">Done!</button></div>`).join('')+`<button class="small" id="cshuf" type="button">Show me different ones</button>`:'<p>You did every challenge! 🏆</p>'}
     </section>
@@ -1331,7 +1332,7 @@ window.addEventListener("hashchange",()=>{if(location.hash==="#admin")go("admin"
 window.__bingo={get S(){return S},showSticker,advance,layout,ITEMS,get LIST(){return LIST},get online(){return online},get ADMIN(){return ADMIN}};
 start();
 /* ---------- Updates: when a new version is published, reload (progress is saved on the phone and online) ---------- */
-const APP_VERSION = "2026-12-14.17";
+const APP_VERSION = "2026-12-14.18";
 let updating=false;
 async function checkUpdate(){
   if(updating||location.protocol!=="https:") return;
