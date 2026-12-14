@@ -121,6 +121,9 @@ main{max-width:620px;margin:0 auto;padding:14px max(10px,env(safe-area-inset-rig
 .rwhere{display:grid;gap:10px;margin:10px 0}.rwhere button{font-size:20px;min-height:56px}
 .rv{display:flex;gap:14px;justify-content:center;margin:6px 0}.rvc{display:grid;grid-template-columns:repeat(2,34px);gap:4px;background:var(--card);padding:6px;border-radius:8px}
 .rvc i{height:34px;border-radius:6px;background:#e9dfc9;font-style:normal;display:flex;align-items:center;justify-content:center}.rvc i.on{background:var(--gold)}
+.welcome{text-align:center;font:700 34px/1.1 "Mountains of Christmas",Georgia,serif;color:var(--gold);margin:6px 0 16px}
+.home>button{display:block;width:100%;margin:10px 0;font-size:20px;min-height:58px}
+.past{display:block;width:100%;text-align:left;margin:8px 0}.past small{display:block;font-weight:600;color:var(--muted)}
 .cdown{text-align:center;background:var(--red);border:3px solid var(--gold);border-radius:18px;padding:12px;margin:12px 0}.cdown span,.cdown small{display:block;font-weight:700}.cdown b{display:block;font:700 40px/1.1 "Mountains of Christmas",Georgia,serif;color:var(--gold)}.cdown small{color:#fffaf0cc}
 .pgbox{background:#0003;border-radius:16px;padding:14px;margin:12px 0}.pgbox h3{margin:0 0 4px;color:var(--gold)}.pgsub{font-size:15px;color:var(--muted);margin:0 0 8px}
 .tq{font-weight:800;font-size:18px;margin:6px 0 10px}.topts{display:grid;gap:8px}.tres{font-weight:800}.tres.ok{color:#7be39b}.tres.no{color:#ff9a9a}
@@ -412,40 +415,17 @@ function render(){
     const jq=(location.search.match(/[?&]join=([A-Za-z0-9]{4,8})/)||[])[1];
     const code=(RE.code||jq||(last&&last.game)||"").toUpperCase();
     if(jq&&!STANDALONE&&!joinHere) return joinLanding(jq.toUpperCase());
-    app.innerHTML=`<form class="start" id="sf">${TREE}
-      <label for="nm">Your name</label>
-      <input id="nm" autocomplete="given-name" maxlength="30" placeholder="Your name" value="${esc(RE.name||(last?last.name:""))}">
-      <label for="gc" style="margin-top:16px">Join a game</label>
-      <div class="gcrow"><input id="gc" class="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Game code" value="${esc(code)}">${navigator.clipboard&&navigator.clipboard.readText?'<button class="ghost" type="button" id="pst">Paste code</button>':''}</div>
-      <button class="gold" type="submit">Join game</button>
-      <div class="or">or</div>
+    if(startView==="done") return renderCompleted();
+    app.innerHTML=`<div class="start home">${TREE}
+      <h2 class="welcome">Welcome to The Game of Ho's!</h2>
       <button class="redb" type="button" id="newg">Start a new game</button>
-      <p class="msg" id="smsg" role="status"></p>
-      <button class="ghost" type="button" id="howp">How to play</button>
-      ${installCard()}
-      <ul class="rules">
-        <li>One person starts a game and shares its code. Everyone else joins with the code.</li>
-        <li>Tap a square when it happens. It gets marked on all your open cards. Tap again to undo.</li>
-        <li>5 in a row (across, down or diagonal) is a Ho! It unlocks a new card.</li>
-        <li>A new card is also ready at the top of each hour, from 8 AM to 10 PM your time. Open it whenever you like. The next one is ready at the top of the hour after you open it.</li>
-        <li>Up to ${MAX_OPEN} cards can be open at once. If all ${MAX_OPEN} are open, you pick a card to swap out for the hourly one.</li>
-        <li>♪ squares only count if you sing it out loud, or you're right there when someone else sings it!</li>
-        <li>Yell “Ho!” after your first, “Ho Ho!” after your second. The third is a “Ho Ho Ho!”: go open a present!</li>
-      </ul></form>`;
-    const nameOk=()=>{const n=$("nm").value.trim();if(!n){$("nm").focus();$("smsg").textContent="Type your name first.";}else START_ABROAD=whereAbroad();return n;};
-    $("sf").onsubmit=async e=>{e.preventDefault();const n=nameOk();if(!n)return;
-      const g=$("gc").value.trim().toUpperCase();if(!g){$("gc").focus();$("smsg").textContent="Type the game code, or start a new game.";return;}
-      $("smsg").textContent="Finding the game…";
-      const r=await findGame(g); if(r!=="ok"){$("smsg").textContent=r;return;}
-      if(jq) history.replaceState(null,"",location.pathname);
-      joinAs(n,g);};
-    bindInstall(); $("howp").onclick=()=>showReel(0);
-    $("gc").addEventListener("input",()=>{const v=$("gc").value;if(v.length>6){const c=pickCode(v);$("gc").value=c||v.slice(0,6).toUpperCase();}});
-    if($("pst"))$("pst").onclick=async()=>{try{const c=pickCode(await navigator.clipboard.readText());if(c){$("gc").value=c;$("smsg").textContent="";}else $("smsg").textContent="No game code found in what you copied. Type it in instead.";}catch(e){$("smsg").textContent="Couldn't paste. Press and hold the box and tap Paste, or type the code.";}};
-    $("newg").onclick=async()=>{const n=nameOk();if(!n)return;
-      $("smsg").textContent="Starting a game…";
-      const g=await createGame(n); if(!g){$("smsg").textContent="Couldn't start a game. Check your internet and try again.";return;}
-      await begin(n,0,g,false); showInvite(true);};
+      <button class="gold" type="button" id="joing">Join an existing game</button>
+      <button class="ghost" type="button" id="pastg">See completed games</button>
+      ${installCard()}</div>`;
+    bindInstall();
+    $("joing").onclick=()=>{ if(jq) RE.code=jq.toUpperCase(); showReel(0); };
+    $("pastg").onclick=()=>{ startView="done"; render(); };
+    $("newg").onclick=()=>newGameDialog();
     return;
   }
   const pst=ensureCards();
@@ -1114,6 +1094,41 @@ function tickNow(){
 setInterval(tickNow,30000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)tickNow();});
 
+/* ---------- Start screen: new game (host skips the rules), join (gets the reel), completed games ---------- */
+let startView="home";
+function newGameDialog(){
+  const last=store.get(LAST);
+  dialog(`<h2>Start a new game</h2><div class="rent"><label for="hnm">Your name</label><input id="hnm" autocomplete="given-name" maxlength="30" placeholder="Your name" value="${esc(RE.name||(last&&last.name)||"")}">
+    <p class="msg" id="hmsg2" role="status"></p></div>
+    <div class="btns"><button class="gold" id="yes" type="button">Start the game</button><button class="ghost" id="no" type="button">Cancel</button></div>`,()=>{
+      $("no").onclick=close;
+      $("yes").onclick=async()=>{ const n=$("hnm").value.trim(); if(!n){$("hmsg2").textContent="Type your name first.";$("hnm").focus();return;}
+        $("hmsg2").textContent="Starting a game…"; $("yes").disabled=true;
+        const g=await createGame(n); if(!g){$("hmsg2").textContent="Couldn't start a game. Check your internet and try again.";$("yes").disabled=false;return;}
+        close(); START_ABROAD=whereAbroad(); store.put(WKEY,"1"); await begin(n,0,g,false); showInvite(true); };
+    });
+}
+function myGames(){
+  const out={};
+  try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(!k||!k.startsWith(KEY)) continue;
+    const parts=k.slice(KEY.length).split(":"); if(parts.length!==3) continue;
+    const st=store.get(k); if(!st||!st.name) continue;
+    const g=parts[0], prev=out[g]; if(!prev||(st.start||0)>(prev.start||0)) out[g]={game:g,name:st.name,gen:st.gen||0,hos:st.bingos||0,start:st.start||0}; } }catch(e){}
+  return Object.values(out);
+}
+async function renderCompleted(){
+  const app=$("app"); $("who").textContent="";
+  app.innerHTML=`<div class="start"><h2 class="welcome">Completed games</h2><p class="empty">Looking…</p></div>`;
+  const mine=myGames(); let rows=[];
+  if(online&&mine.length){ await Promise.race([authReady,new Promise(r=>setTimeout(r,4000))]);
+    rows=(await Promise.all(mine.map(m=>DB.doc("games/"+m.game).get().then(d=>d.exists&&d.data().endedAt?Object.assign({},m,d.data()):null).catch(()=>null)))).filter(Boolean).sort((a,b)=>b.endedAt-a.endedAt); }
+  if(startView!=="done"||S) return;
+  app.innerHTML=`<div class="start"><h2 class="welcome">Completed games</h2>
+    ${!online?'<p class="warn">You need an internet connection to see completed games.</p>':rows.length?rows.map(r=>`<button class="ghost past" type="button" data-g="${esc(r.game)}"><b>Game ${esc(r.game)}</b><small>Hosted by ${esc(r.hostName||"?")} · ended ${esc(new Date(r.endedAt).toLocaleDateString([], {month:"short",day:"numeric",year:"numeric"}))} · ${esc(r.name)}: ${r.hos} Ho${r.hos===1?'':"'s"}</small></button>`).join(''):'<p class="empty">No completed games on this phone yet.</p>'}
+    <button class="small" type="button" id="backh">Back</button></div>`;
+  $("backh").onclick=()=>{startView="home";render();};
+  app.querySelectorAll("[data-g]").forEach(b=>b.onclick=()=>{const r=rows.find(x=>x.game===b.dataset.g);startView="home";begin(r.name,r.gen,r.game,false);});
+}
 /* ---------- Welcome reel (2026): where you're playing from, then the rules and what's new ---------- */
 const WKEY="hos:welcome2026", WHERE="hos:where";
 function reelSlides(){
@@ -1126,7 +1141,7 @@ function reelSlides(){
     {h:"A new card every hour", p:"A fresh card is ready at the top of each hour, <b>from 8 AM to 10 PM your time</b>. It waits for you, so you won't miss it.<br><br>The next one is ready at the top of the hour after you open it. Open one at 4:15 and the next is ready at 5:00."},
     {h:"4 cards at a time", p:"You can have up to <b>4 open cards</b>. If all 4 are open when a new card is ready, you pick one to swap out for it.<br><br>So a stinker card never lasts more than an hour. Cards you finish or swap out stay in your history."},
     {h:"Sing it, talk trash", p:"♪ squares only count if you <b>sing it out loud</b>, or you're right there when someone else sings it.<br><br>Use <b>Trash talk</b> to ping everyone, and turn on notifications to hear when someone gets a Ho or your next card is ready."+(AB?`<br><br>Playing from ${sw}? Your cards get squares about your day there instead of US TV and football.`:"")},
-    {h:"That's it. Go get some Ho's!", p:"You can watch this again anytime from <b>How to play</b>."+(!S&&!RE.code?"<br><br>No game code? Tap Let's play, then <b>Start a new game</b>.":""), last:true}
+    {h:"That's it. Go get some Ho's!", p:"You can watch this again anytime from <b>How to play</b>."+(!S&&!RE.code?"<br><br>No game code? Tap Let's play, then <b>Start a new game</b>, or ask whoever's hosting for the code.":""), last:true}
   ];
 }
 const RE={name:"",code:""};
@@ -1317,11 +1332,10 @@ function joinLanding(c){
       <button class="ghost" type="button" id="jweb">Just play in the browser</button></div></div>`;
   $("jcpy").onclick=()=>navigator.clipboard.writeText(c).then(()=>$("jmsg").textContent="Copied!",()=>$("jmsg").textContent="Couldn't copy. Remember the code: "+c);
   $("jhow").onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(c).catch(()=>{});showInstall();};
-  $("jweb").onclick=()=>{joinHere=true;render();};
+  $("jweb").onclick=()=>{joinHere=true;render();RE.code=c;showReel(0);};
 }
 function start(){
   initOnline();
-  if(!store.raw(WKEY)) setTimeout(()=>{ if($("ov").hidden) showReel(0); },600);
   const last=store.get(LAST);
   const jq=((location.search.match(/[?&]join=([A-Za-z0-9]{4,8})/)||[])[1]||"").toUpperCase();
   if(jq&&last&&last.game===jq){ history.replaceState(null,"",location.pathname); begin(last.name,last.gen||0,last.game,true); return; }
@@ -1332,7 +1346,7 @@ window.addEventListener("hashchange",()=>{if(location.hash==="#admin")go("admin"
 window.__bingo={get S(){return S},showSticker,advance,layout,ITEMS,get LIST(){return LIST},get online(){return online},get ADMIN(){return ADMIN}};
 start();
 /* ---------- Updates: when a new version is published, reload (progress is saved on the phone and online) ---------- */
-const APP_VERSION = "2026-12-14.18";
+const APP_VERSION = "2026-12-14.19";
 let updating=false;
 async function checkUpdate(){
   if(updating||location.protocol!=="https:") return;
