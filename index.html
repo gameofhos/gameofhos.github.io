@@ -114,6 +114,7 @@ main{max-width:620px;margin:0 auto;padding:14px max(10px,env(safe-area-inset-rig
 .ed .row.ro{cursor:default}
 .box{max-height:calc(100dvh - 32px);overflow:auto}
 .btnlink{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;border-radius:14px;min-height:44px;padding:10px 18px;font-weight:800;flex:1 1 100px}
+.abchk{display:flex;gap:10px;align-items:center;justify-content:center;font-weight:700;margin:12px 0 4px}.abchk input{width:22px;height:22px;min-height:0}
 .pep{text-align:center;color:var(--gold);font-weight:800;font-style:italic;font-size:18px;margin:10px 4px 4px}
 .gcrow{display:flex;gap:8px;align-items:stretch}.gcrow input{flex:1;min-width:0}.gcrow button{flex:0 0 auto;padding:8px 12px}
 .jland h2{text-align:center;margin:4px 0 12px}.jbox{background:#0003;border-radius:16px;padding:14px;margin:12px 0;text-align:center}.jbox h3{margin:0 0 6px}.jbox p{margin:6px 0}.jbox button{width:100%;margin-top:8px}
@@ -182,6 +183,7 @@ main{max-width:620px;margin:0 auto;padding:14px max(10px,env(safe-area-inset-rig
 <script src="vendor/firebase-firestore-compat.js"></script>
 <script src="vendor/firebase-messaging-compat.js"></script>
 <script src="config.js"></script>
+<script src="abroad.js"></script>
 <script>
 {
 /* ---------- Item list (edit here; mirrors the "full item list" doc) ----------
@@ -275,7 +277,13 @@ const LEGACY = ["Christmas Poem","Ho Ho Ho","Giant Bow","Christmas Tree Lighting
 /* LIST is the live list: the shared db list when available, otherwise ITEMS above. */
 let LIST = [];
 const CATS = ["TV & Movies","Commercials","Football","Around the House","Sing-Along ♪"];
-const pool = () => LIST.filter(x=>x.on);
+/* Playing from abroad (abroad.js): players abroad swap US-only squares for theirs; everyone at home gets a few call-home squares. */
+const AB = (window.ABROAD&&ABROAD.on)?ABROAD:null;
+const ABX = AB?{away:AB.away.map(x=>Object.assign({on:true,id:"ab-"+x.t.toLowerCase().replace(/[^a-z0-9]+/g,"-")},x)),home:AB.home.map(x=>Object.assign({on:true,id:"abh-"+x.t.toLowerCase().replace(/[^a-z0-9]+/g,"-")},x))}:null;
+let START_ABROAD = null;
+function pool(s){ s=s||S; const p=LIST.filter(x=>x.on); if(!AB) return p;
+  if(s&&s.abroad) return p.filter(x=>!AB.dropCats.includes(x.cat)&&!AB.dropItems.includes(x.t)).concat(ABX.away);
+  return p.concat(ABX.home); }
 const slug = t => t.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,80)||"item";
 LIST = ITEMS.map(x=>Object.assign({},x,{id:slug(x.t)}));
 const pack = x => ({t:x.t,q:x.q?1:0,s:x.s?1:0});
@@ -328,7 +336,7 @@ function fresh(name,gen){
   unlock(s,now,"start"); return s;
 }
 function unlock(s,t,why){
-  const p=pool(); if(p.length<24) return null;
+  const p=pool(s); if(p.length<24) return null;
   const k=s.next++, m=Array(25).fill(0); m[12]=1;
   const items=deal(s.name,s.game?s.gen+"@"+s.game:s.gen,k,p).map(ix=>ix<0?null:pack(p[ix]));
   s.cards.push({k,at:t,why,m,items,done:null,doneAt:null});
@@ -361,11 +369,12 @@ async function begin(name,gen,game,tryRemote){
   let s=store.get(skey(game,name,gen));
   if(!(s&&s.v===1)&&tryRemote){ $("app").innerHTML='<p class="empty">Looking for your game…</p>'; s=await remoteState(name,game); }
   if(!(s&&s.v===1)) s=fresh2(name,gen,game);
-  S=s; S.game=game; listenGame(game); advance(S); pickView(); save(); render(); applyBonus(); registerPush();
+  S=s; S.game=game; if(AB&&START_ABROAD!=null){if(START_ABROAD)S.abroad=1;else delete S.abroad;} START_ABROAD=null; listenGame(game); advance(S); pickView(); save(); render(); applyBonus(); registerPush();
 }
 function fresh2(name,gen,game){
   const now=Date.now();
   const s={v:1,name,gen,game,start:now,readyAt:floorHour(now)+HOUR,next:1,bingos:0,seen:0,cards:[]};
+  if(AB&&START_ABROAD) s.abroad=1;
   unlock(s,now,"start"); return s;
 }
 function pickView(){
@@ -393,6 +402,7 @@ function render(){
       <input id="nm" autocomplete="given-name" maxlength="30" placeholder="Your name" value="${esc(last?last.name:"")}">
       <label for="gc" style="margin-top:16px">Join a game</label>
       <div class="gcrow"><input id="gc" class="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Game code" value="${esc(code)}">${navigator.clipboard&&navigator.clipboard.readText?'<button class="ghost" type="button" id="pst">Paste code</button>':''}</div>
+      ${AB?`<label class="abchk"><input type="checkbox" id="abr"${AB.tz.test(TZ)?' checked':''}> I'm playing from ${esc(AB.place)} ${AB.flag}</label>`:''}
       <button class="gold" type="submit">Join game</button>
       <div class="or">or</div>
       <button class="redb" type="button" id="newg">Start a new game</button>
@@ -407,7 +417,7 @@ function render(){
         <li>♪ squares only count if you sing it out loud!</li>
         <li>Yell “Ho!” after your first, “Ho Ho!” after your second. The third is a “Ho Ho Ho!”: go open a present!</li>
       </ul></form>`;
-    const nameOk=()=>{const n=$("nm").value.trim();if(!n){$("nm").focus();$("smsg").textContent="Type your name first.";}return n;};
+    const nameOk=()=>{const n=$("nm").value.trim();if(!n){$("nm").focus();$("smsg").textContent="Type your name first.";}else if($("abr"))START_ABROAD=$("abr").checked;return n;};
     $("sf").onsubmit=async e=>{e.preventDefault();const n=nameOk();if(!n)return;
       const g=$("gc").value.trim().toUpperCase();if(!g){$("gc").focus();$("smsg").textContent="Type the game code, or start a new game.";return;}
       $("smsg").textContent="Finding the game…";
@@ -469,6 +479,7 @@ function render(){
       ${S.game&&online&&!over?'<button class="gold" id="taunt" type="button">Trash talk</button>':''}
       <button class="ghost" id="swap" type="button">Switch player</button>
     </div>
+    ${AB&&!over?`<div class="tools"><button class="ghost" id="abt" type="button">${S.abroad?`${AB.flag} Playing from ${esc(AB.place)}: on`:`Playing from ${esc(AB.place)}? ${AB.flag}`}</button></div>`:''}
     ${TEST||ADMIN?`<div class="tools"><button class="ghost" id="skip" type="button">Admin test: skip ahead 1 hour${S.skew?` (now +${Math.round(S.skew/HOUR)}h)`:''}</button></div>`:''}`;
   app.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{view=+b.dataset.k;render();});
   app.querySelectorAll(".chip[data-p]").forEach(b=>b.onclick=()=>{view=+b.dataset.p;render();scrollTo({top:$("crd").offsetTop-90,behavior:"smooth"});});
@@ -482,6 +493,8 @@ function render(){
   if($("inv"))$("inv").onclick=()=>showInvite(false);
   if($("again"))$("again").onclick=()=>{S=null;view=null;store.put(LAST,JSON.stringify({name:store.get(LAST).name,gen:0,game:""}));listenGame(null);render();};
   if($("opn"))$("opn").onclick=openHourly; if($("swp"))$("swp").onclick=()=>askSwap(c.k); if($("skip"))$("skip").onclick=()=>{S.skew=(S.skew||0)+HOUR;save();tickNow();}; $("swap").onclick=()=>{S=null;view=null;listenGame(null);render();};
+  if($("abt"))$("abt").onclick=()=>dialog(`<h2>${AB.flag} Playing from ${esc(AB.place)}</h2><p>${S.abroad?`Your new cards have ${esc(AB.place)} squares instead of US TV and football. Turn this off to go back to the home squares.`:`Turn this on if you're in ${esc(AB.place)}. Your new cards will swap US TV and football for squares about your day there, and everyone's pings will say where you are.`}</p><p style="font-size:16px">Cards you already have stay the same.</p>
+    <div class="btns"><button class="gold" id="yes" type="button">${S.abroad?"Turn it off":"Turn it on"}</button><button class="ghost" id="no" type="button">Cancel</button></div>`,()=>{$("no").onclick=close;$("yes").onclick=()=>{if(S.abroad)delete S.abroad;else S.abroad=1;save();close();render();};});
 }
 
 /* ---------- Screens: list, leaderboard, admin ---------- */
@@ -559,7 +572,7 @@ function renderBoard(){
   const rows=BOARD.slice().sort((a,b)=>(b.hos||0)-(a.hos||0)||(a.at||0)-(b.at||0)||a.name.localeCompare(b.name));
   $("app").innerHTML=`<div class="ed"><h2>Leaderboard</h2>${S&&S.game?`<p>Game <b>${esc(S.game)}</b></p>`:''}
     ${!S||!S.game?`<p>Join a game to see its leaderboard.</p>`:!online?`<p class="warn">The leaderboard needs an internet connection.</p>`:!rows.length?`<p>Nobody has played yet. Be the first Ho!</p>`:
-    `<ol class="board">${rows.map((r,i)=>`<li${r.id===me?' class="me"':''}><span class="rk">${i+1}</span><span class="nm">${esc(r.name)}</span><span class="sc"><b>${r.hos||0}</b> Ho${r.hos===1?'':"'s"}${r.presents?` · ${r.presents} 🎁`:''}</span></li>`).join('')}</ol>`}
+    `<ol class="board">${rows.map((r,i)=>`<li${r.id===me?' class="me"':''}><span class="rk">${i+1}</span><span class="nm">${esc(r.name)}${r.flag?" "+esc(r.flag):""}</span><span class="sc"><b>${r.hos||0}</b> Ho${r.hos===1?'':"'s"}${r.presents?` · ${r.presents} 🎁`:''}</span></li>`).join('')}</ol>`}
     </div>`;
 }
 function renderAdmin(){
@@ -641,7 +654,7 @@ function listenGame(code,force){
   if(!code||!online) return;
   const g=DB.collection("games").doc(code);
   unsubG.push(g.onSnapshot(d=>{const was=ENDED();GAMEDOC=d.exists?d.data():null;if(ISHOST()&&HOSTPIN==null)loadPin();if(ENDED()!==was)close();refresh();},()=>{}));
-  unsubG.push(g.collection("players").onSnapshot(q=>{BOARD=q.docs.map(d=>{const x=d.data();return {id:d.id,name:x.name||d.id,hos:x.hos||0,presents:x.presents||0,at:x.hoAt||0};});refresh();},()=>{}));
+  unsubG.push(g.collection("players").onSnapshot(q=>{BOARD=q.docs.map(d=>{const x=d.data();return {id:d.id,name:x.name||d.id,flag:x.flag||"",hos:x.hos||0,presents:x.presents||0,at:x.hoAt||0};});refresh();},()=>{}));
   unsubG.push(g.collection("bonus").onSnapshot(q=>{BONUS=q.docs.filter(d=>!d.metadata.hasPendingWrites).map(d=>Object.assign({id:d.id},d.data())).filter(d=>typeof d.at==="number");applyBonus();refresh();},()=>{}));
   g.collection("hosts").doc(ME.uid).get().then(d=>{if(d.exists){HOSTOK=true;loadPin();refresh();}}).catch(()=>{});
 }
@@ -702,7 +715,7 @@ function showInvite(isNew){
 function standings(n){
   const rows=BOARD.slice().sort((a,b)=>(b.hos||0)-(a.hos||0)||(a.at||0)-(b.at||0)||a.name.localeCompare(b.name)).slice(0,n);
   if(!rows.length) return '';
-  return `<ol class="board">${rows.map((r,i)=>`<li><span class="rk">${i+1}</span><span class="nm">${esc(r.name)}</span><span class="sc"><b>${r.hos||0}</b> Ho${r.hos===1?'':"'s"}</span></li>`).join('')}</ol>`;
+  return `<ol class="board">${rows.map((r,i)=>`<li><span class="rk">${i+1}</span><span class="nm">${esc(r.name)}${r.flag?" "+esc(r.flag):""}</span><span class="sc"><b>${r.hos||0}</b> Ho${r.hos===1?'':"'s"}</span></li>`).join('')}</ol>`;
 }
 function refresh(){
   renderNav();
@@ -834,7 +847,7 @@ function backup(){
   clearTimeout(pushT);
   pushT=setTimeout(()=>{ const s=S; if(!s) return;
     const last=s.cards.filter(c=>c.done==="bingo").reduce((a,c)=>Math.max(a,c.doneAt||0),0);
-    DB.doc("games/"+s.game+"/players/"+pid(s.name)).set({name:s.name,gen:s.gen,hos:s.bingos,presents:Math.floor(s.bingos/PER_PRESENT),hoAt:last,readyAt:(s.readyAt||0)-(s.skew||0),open:open(s).length,tz:TZ,state:JSON.stringify(s),updatedAt:Date.now()},{merge:true}).catch(()=>{});
+    DB.doc("games/"+s.game+"/players/"+pid(s.name)).set({name:s.name,gen:s.gen,hos:s.bingos,presents:Math.floor(s.bingos/PER_PRESENT),hoAt:last,readyAt:(s.readyAt||0)-(s.skew||0),open:open(s).length,tz:TZ,where:AB&&s.abroad?AB.place:"",flag:AB&&s.abroad?AB.flag:"",state:JSON.stringify(s),updatedAt:Date.now()},{merge:true}).catch(()=>{});
   },1200);
 }
 async function remoteState(name,game){
@@ -907,6 +920,7 @@ function celebrate(ks,nk,startB,from){
 }
 /* ---------- Trash talk: on-demand pings to the group (one every 90 seconds) ---------- */
 /* [button, notification title, notification body]; {n} = name, {h} = "3 Ho's". A random 4 show each time. */
+const tauntList = () => AB?TAUNTS.concat(S&&S.abroad?AB.tauntsAway:AB.tauntsHome):TAUNTS;
 const TAUNTS = [
   ["Ho Ho Hold up, I'm winning","{n} says hold up","{n} is winning. {h} and counting."],
   ["Deck the halls, not me","{n} is in a feisty mood","Deck the halls, not {n}. {h} and climbing."],
@@ -945,11 +959,11 @@ const TAUNTS = [
 ];
 const TAUNT_WAIT = 90e3;
 const fillT = t => t.replace(/\{n\}/g,S.name).replace(/\{h\}/g,`${S.bingos} Ho${S.bingos===1?'':"'s"}`);
-function pick4(){ const a=TAUNTS.map((_,i)=>i); for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a.slice(0,4); }
+function pick4(){ const a=tauntList().map((_,i)=>i); for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a.slice(0,4); }
 function showTaunts(){
   const wait=Math.max(0,(S.lastTaunt||0)+TAUNT_WAIT-Date.now()), dis=wait?' disabled':'';
   dialog(`<h2>Trash talk</h2><p style="font-size:16px">Sends a notification to everyone in the game, with your name on it.</p>
-    <div class="taunts">${pick4().map(i=>`<button class="ghost" type="button" data-t="${i}"${dis}>${esc(TAUNTS[i][0])}</button>`).join('')}</div>
+    <div class="taunts">${pick4().map(i=>`<button class="ghost" type="button" data-t="${i}"${dis}>${esc(tauntList()[i][0])}</button>`).join('')}</div>
     <button class="small" id="shuf" type="button">Shuffle 🔀</button>
     <form id="tf" class="tf"><input id="tw" maxlength="80" autocomplete="off" placeholder="Or write your own (80 characters)"${dis}><button class="gold" type="submit"${dis}>Send</button></form>
     <p id="tmsg" role="status" style="font-size:16px;min-height:1.2em">${wait?`You can talk trash again in ${Math.ceil(wait/1000)} seconds.`:''}</p>
@@ -958,7 +972,7 @@ function showTaunts(){
       const send=(title,body)=>{ if(Date.now()-(S.lastTaunt||0)<TAUNT_WAIT) return;
         S.lastTaunt=Date.now(); save(); tell("taunt",{title:title.slice(0,100),body:body.slice(0,140),hos:S.bingos});
         document.querySelectorAll(".box button[data-t], #tf button, #tw").forEach(x=>x.disabled=true); $("tmsg").textContent="Sent! 🎄"; };
-      document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{const t=TAUNTS[+b.dataset.t];send(fillT(t[1]),fillT(t[2]));});
+      document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{const t=tauntList()[+b.dataset.t];send(fillT(t[1]),fillT(t[2]));});
       $("tf").onsubmit=e=>{e.preventDefault();const t=$("tw").value.trim().replace(/\s+/g," ");if(!t){$("tw").focus();return;}send(`${S.name} says:`,t);};
     });
 }
@@ -1083,6 +1097,7 @@ const PEP={
   dry:["It's been a while, huh? Happens to the best of us.","Your Ho's have gone cold. Time to warm things up.","Long time no Ho.","Your card misses you. Call it.","The Ho's will come back. They always do."],
   any:["Eyes on the screen. Ho's don't find themselves.","Mark those squares like you mean it.","Somebody's getting lucky tonight. Could be you.","Ho's before woes.","Stay hydrated. Eggnog counts.","Every square is a chance at love. Or at least a Ho."]
 };
+const pepList = sit => sit==="any"&&AB&&S&&S.abroad?PEP.any.concat(AB.pepAway):PEP[sit];
 let pepNow=null; const pepLast={};
 function pepLine(op,now){
   const best=Math.max(0,...op.flatMap(o=>LINES.map(l=>l.reduce((a,i)=>a+(o.m[i]?1:0),0))));
@@ -1095,11 +1110,11 @@ function pepLine(op,now){
     : S.bingos&&now-lastHo>60*MIN ? "dry"
     : S.bingos%PER_PRESENT===PER_PRESENT-1 ? "present" : "any";
   if(!pepNow||pepNow.sit!==sit||now>pepNow.until){
-    const L=PEP[sit]; let i=Math.floor(Math.random()*L.length);
+    const L=pepList(sit); let i=Math.floor(Math.random()*L.length);
     if(L.length>1&&i===pepLast[sit]) i=(i+1)%L.length;
     pepLast[sit]=i; pepNow={sit,i,until:now+10*MIN};
   }
-  return `<p class="pep">${esc(PEP[sit][pepNow.i])}</p>`;
+  return `<p class="pep">${esc(pepList(sit)[pepNow.i]||PEP.any[0])}</p>`;
 }
 /* ---------- Join links: ?join=CODE ---------- */
 let joinHere=false;
@@ -1135,7 +1150,7 @@ window.addEventListener("hashchange",()=>{if(location.hash==="#admin")go("admin"
 window.__bingo={get S(){return S},showSticker,advance,layout,ITEMS,get LIST(){return LIST},get online(){return online},get ADMIN(){return ADMIN}};
 start();
 /* ---------- Updates: when a new version is published, reload (progress is saved on the phone and online) ---------- */
-const APP_VERSION = "2026-12-14.10";
+const APP_VERSION = "2026-12-14.11";
 let updating=false;
 async function checkUpdate(){
   if(updating||location.protocol!=="https:") return;

@@ -45,15 +45,18 @@ async function send(db, messaging, list, title, body, tag) {
 }
 
 /* What to say for each kind of event. */
-function words(e) {
+function words(e, p) {
   const n = String(e.name || "Someone").slice(0, 30);
+  // Players abroad (abroad.js in the site) have where/flag on their player doc: "Zoe got a Ho in Switzerland 🇨🇭!"
+  const where = p && p.where ? String(p.where).slice(0, 30) : "", flag = p && p.flag ? String(p.flag).slice(0, 8) : "";
+  const inW = where ? ` in ${where}${flag ? " " + flag : ""}` : "";
   if (e.type === "present") return {title: "Ho Ho Ho!", body: pick([
-    `${n} got a Ho Ho Ho and is opening a present! 🎁`,
+    `${n} got a Ho Ho Ho${inW} and is opening a present! 🎁`,
     `${n} just earned a present. Ho Ho Ho!`,
     `Present alert: ${n} hit Ho Ho Ho! 🎁`])};
   if (e.type === "ho") {
     const call = e.n === 2 ? "Ho Ho" : "Ho";
-    return {title: `${n} got a ${call}!`, body: pick([
+    return {title: `${n} got a ${call}${inW}!`, body: pick([
       "Ho-ly moly! Check your cards, you might be close too.",
       `${n} is on a Ho-ll. Don't fall behind!`,
       "Ho-nestly impressive. Your turn!",
@@ -61,7 +64,7 @@ function words(e) {
   }
   if (e.type === "sing") {
     const song = String(e.song || "a carol").slice(0, 60);
-    return {title: `♪ ${n} just sang ${song}!`, body: pick([
+    return {title: `♪ ${n} just sang ${song}${inW}!`, body: pick([
       "Did you hear it? Mark it if it's on your card!",
       "Encore! Encore!",
       "Ho-ly harmonies! Check your cards.",
@@ -70,6 +73,7 @@ function words(e) {
   if (e.type === "taunt") {  // trash talk: the player picked a line or wrote their own
     let title = String(e.title || `${n} says:`).slice(0, 100);
     if (!title.includes(n)) title = `${n}: ${title}`;
+    if (flag) title = `${title} ${flag}`.slice(0, 110);
     const body = String(e.body || "").slice(0, 140);
     return body ? {title, body} : null;
   }
@@ -81,11 +85,12 @@ function words(e) {
 /* A player did something: tell everyone else. */
 exports.onEvent = onDocumentCreated("games/{g}/events/{id}", async ev => {
   const e = ev.data && ev.data.data(); if (!e) return;
-  const w = words(e); if (!w) return;
   const db = getFirestore(), now = Date.now();
+  const pref = db.doc(`games/${ev.params.g}/players/${String(e.pid || "-")}`);
+  const pd = (await pref.get()).data() || {};
+  const w = words(e, pd); if (!w) return;
   if (e.type === "taunt") {  // at most one trash-talk ping per player per minute
-    const pref = db.doc(`games/${ev.params.g}/players/${e.pid}`);
-    const last = ((await pref.get()).data() || {}).lastTaunt || 0;
+    const last = pd.lastTaunt || 0;
     if (now - last < 60e3) return;
     await pref.set({lastTaunt: now}, {merge: true});
   }
