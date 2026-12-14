@@ -22,7 +22,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-
 background-image:radial-gradient(circle at 20% 30%,#ffffff22 1.5px,transparent 2px),radial-gradient(circle at 70% 80%,#ffffff1a 1px,transparent 1.5px),radial-gradient(circle at 45% 60%,#ffffff14 2px,transparent 2.5px);background-size:90px 90px,60px 60px,130px 130px;-webkit-tap-highlight-color:transparent}
 button{font:inherit;cursor:pointer;border:0;border-radius:14px;min-height:44px;padding:10px 18px;font-weight:800}
 button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-.lights{height:22px;background:radial-gradient(circle at 50% 75%,var(--c1) 5px,transparent 6px) 0 0/48px 22px,radial-gradient(circle at 50% 75%,var(--c2) 5px,transparent 6px) 16px 0/48px 22px,radial-gradient(circle at 50% 75%,var(--c3) 5px,transparent 6px) 32px 0/48px 22px,linear-gradient(#0000 6px,#1d1d1d 6px 8px,#0000 8px);--c1:#ff4d4d;--c2:var(--gold);--c3:#5fe08a}
+.lights{height:22px;background:radial-gradient(circle at 50% 75%,var(--c1) 5px,transparent 6px) 0 0/48px 22px,radial-gradient(circle at 50% 75%,var(--c2) 5px,transparent 6px) 16px 0/48px 22px,radial-gradient(circle at 50% 75%,var(--c3) 5px,transparent 6px) 32px 0/48px 22px,linear-gradient(#0000 6px,#1d1d1d 6px 8px,#0000 8px);--c1:#ff4d4d;--c2:var(--gold);--c3:#5fe08a;border-top:env(safe-area-inset-top,0px) solid var(--red2);background-clip:padding-box;box-sizing:content-box}
 header{background:var(--red);padding:6px max(16px,env(safe-area-inset-left)) 14px;text-align:center;border-bottom:4px solid var(--gold)}
 h1{font:700 clamp(34px,8vw,52px)/1.05 "Mountains of Christmas",Georgia,serif;margin:4px 0 0;color:var(--gold);text-shadow:0 2px 0 var(--red2)}
 header h1{cursor:pointer;-webkit-user-select:none;user-select:none;touch-action:manipulation}
@@ -1096,7 +1096,7 @@ window.addEventListener("hashchange",()=>{if(location.hash==="#admin")go("admin"
 window.__bingo={get S(){return S},showSticker,advance,layout,ITEMS,get LIST(){return LIST},get online(){return online},get ADMIN(){return ADMIN}};
 start();
 /* ---------- Updates: when a new version is published, reload (progress is saved on the phone and online) ---------- */
-const APP_VERSION = "2026-12-14.7";
+const APP_VERSION = "2026-12-14.8";
 let updating=false;
 async function checkUpdate(){
   if(updating||location.protocol!=="https:") return;
