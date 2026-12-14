@@ -113,6 +113,9 @@ main{max-width:620px;margin:0 auto;padding:14px max(10px,env(safe-area-inset-rig
 .nav button[aria-current=true]{background:var(--gold);color:var(--cardink);border-color:var(--gold)}
 .ed .row.ro{cursor:default}
 .box{max-height:calc(100dvh - 32px);overflow:auto}
+.btnlink{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;border-radius:14px;min-height:44px;padding:10px 18px;font-weight:800;flex:1 1 100px}
+.ipre{text-align:left;margin:4px 0 10px}.ipre summary{cursor:pointer;font-weight:700}
+.ipre pre{white-space:pre-wrap;font:600 14px/1.4 Nunito,sans-serif;background:#0004;border-radius:10px;padding:10px;margin:6px 0 0}
 .taunts{display:grid;gap:8px;margin:8px 0}
 .tf{display:flex;gap:6px;margin-top:8px}
 .tf input{flex:1;font:600 16px Nunito,sans-serif;padding:10px;border-radius:12px;border:2px solid var(--gold);background:var(--snow);color:var(--cardink);min-height:44px}
@@ -659,17 +662,34 @@ async function createGame(hostName){
   return null;
 }
 const joinUrl = () => location.origin+location.pathname+"?join="+(S&&S.game);
+function inviteText(){
+  const c=S.game;
+  return `🎄 Join my Game of Ho's!
+1. Open ${joinUrl()}
+2. Add it to your Home Screen:
+• iPhone Safari: ⋯ (bottom right) > Share > Add to Home Screen
+• iPhone Chrome: Share (top left) > View More > Add to Home Screen
+• Android: ⋮ (top right) > Add to Home screen
+Or tap "Show me how" in the game.
+3. Open it from the new icon, type your name and the code ${c}`;
+}
+let inviteFile=null;
+fetch("icons/add-to-home-screen.png").then(r=>r.ok?r.blob():null).then(b=>{if(b)inviteFile=new File([b],"add-to-home-screen.png",{type:"image/png"});}).catch(()=>{});
 function showInvite(isNew){
   if(!S||!S.game) return;
-  const msg=`Join my Game of Ho's! Open ${joinUrl()} or type the code ${S.game}`;
+  const msg=inviteText();
+  const withPic=!!(inviteFile&&navigator.canShare&&navigator.canShare({files:[inviteFile],text:msg}));
+  const sms="sms:"+(IOS?"&":"?")+"body="+encodeURIComponent(msg);
   dialog(`<h2>${isNew?"Your game is ready!":"Invite players"}</h2><p>Everyone joins with this code:</p>
     <div class="bigcode">${esc(S.game)}</div>
-    <div class="btns">${navigator.share?'<button class="gold" id="ishr" type="button">Share the invite</button>':''}<button class="${navigator.share?'ghost':'gold'}" id="icpy" type="button">Copy the invite</button></div>
+    <div class="btns">${navigator.share?`<button class="gold" id="ishr" type="button">Share the invite${withPic?' + how-to picture':''}</button>`:''}
+      <a class="ghost btnlink" id="isms" href="${esc(sms)}">Text it</a><button class="ghost" id="icpy" type="button">Copy</button></div>
     <p id="imsg" role="status" style="font-size:16px;min-height:1.2em"></p>
+    <details class="ipre"><summary>See the message</summary><pre>${esc(msg)}</pre></details>
     ${isNew?'<p style="font-size:16px">You\'re the host. The Host tab lets you send bonus cards and end the game.</p>':''}
     <button class="small" id="no" type="button">${isNew?"Let's play":"Done"}</button>`,
     ()=>{$("no").onclick=close;
-      if($("ishr"))$("ishr").onclick=()=>navigator.share({title:"The Game of Ho's",text:msg}).catch(()=>{});
+      if($("ishr"))$("ishr").onclick=()=>navigator.share(withPic?{files:[inviteFile],text:msg}:{title:"The Game of Ho's",text:msg}).catch(e=>{if(withPic&&e&&e.name!=="AbortError")navigator.share({text:msg}).catch(()=>{});});
       $("icpy").onclick=()=>navigator.clipboard.writeText(msg).then(()=>$("imsg").textContent="Copied! Paste it into the group text.",()=>$("imsg").textContent=`The code is ${S.game}.`);});
 }
 function standings(n){
@@ -1046,7 +1066,7 @@ window.addEventListener("hashchange",()=>{if(location.hash==="#admin")go("admin"
 window.__bingo={get S(){return S},showSticker,advance,layout,ITEMS,get LIST(){return LIST},get online(){return online},get ADMIN(){return ADMIN}};
 start();
 /* ---------- Updates: when a new version is published, reload (progress is saved on the phone and online) ---------- */
-const APP_VERSION = "2026-12-14.5";
+const APP_VERSION = "2026-12-14.6";
 let updating=false;
 async function checkUpdate(){
   if(updating||location.protocol!=="https:") return;
