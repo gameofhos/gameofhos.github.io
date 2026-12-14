@@ -3,6 +3,7 @@
 window.PREGAME = {
   freeMax: 5,          // most free squares a player can earn
   triviaPerFree: 3,    // right answers needed for one free square
+  perHour: 3,          // new questions released at the top of each hour (8 AM to 10 PM local) until the cards start
   trivia: [
     ["In “Home Alone,” where is the family flying to?", "Paris", "London", "Rome", "New York"],
     ["How many ghosts visit Scrooge, not counting Marley?", "3", "2", "4", "5"],
@@ -20,12 +21,12 @@ window.PREGAME = {
     ["How many points does a snowflake have?", "6", "5", "8", "4"],
     ["What brings Frosty the Snowman to life?", "A magic hat", "A magic scarf", "A corncob pipe", "A wish"],
     ["What's the best-selling single of all time?", "White Christmas", "All I Want for Christmas Is You", "Jingle Bell Rock", "Silent Night"],
-    ["Which country gives London a giant Christmas tree every year?", "Norway", "Sweden", "Canada", "Finland"],
+    ["What's the name of the town in “How the Grinch Stole Christmas”?", "Whoville", "Snowtown", "Grinchville", "Mount Crumpit"],
     ["In the 1964 “Rudolph,” what does Hermey the elf want to be?", "A dentist", "A pilot", "A baker", "A singer"],
     ["In “Christmas Vacation,” what does Clark get instead of his bonus?", "Jelly of the Month Club", "A fruitcake", "A gift card", "A turkey"],
     ["How many gifts are given in total in “The Twelve Days of Christmas”?", "364", "78", "144", "12"],
     ["On what day does Samichlaus visit kids in Switzerland?", "December 6", "December 24", "December 25", "January 6"],
-    ["In “Love Actually,” what does Mark use to confess his love to Juliet?", "Cue cards", "A boombox", "A video", "A letter"],
+    ["In “Elf,” what's the name of the department store where Buddy works?", "Gimbels", "Macy's", "Saks", "Bloomingdale's"],
     ["“It's a Wonderful Life”: every time a bell rings…", "An angel gets his wings", "Santa gets a cookie", "A wish comes true", "A star is born"],
     ["Which of Santa's reindeer shares a name with a Valentine's figure?", "Cupid", "Dancer", "Vixen", "Prancer"],
     ["What year did “All I Want for Christmas Is You” come out?", "1994", "1989", "1999", "2001"],

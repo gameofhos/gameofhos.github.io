@@ -121,6 +121,7 @@ main{max-width:620px;margin:0 auto;padding:14px max(10px,env(safe-area-inset-rig
 .rwhere{display:grid;gap:10px;margin:10px 0}.rwhere button{font-size:20px;min-height:56px}
 .rv{display:flex;gap:14px;justify-content:center;margin:6px 0}.rvc{display:grid;grid-template-columns:repeat(2,34px);gap:4px;background:var(--card);padding:6px;border-radius:8px}
 .rvc i{height:34px;border-radius:6px;background:#e9dfc9;font-style:normal;display:flex;align-items:center;justify-content:center}.rvc i.on{background:var(--gold)}
+.cdown{text-align:center;background:var(--red);border:3px solid var(--gold);border-radius:18px;padding:12px;margin:12px 0}.cdown span,.cdown small{display:block;font-weight:700}.cdown b{display:block;font:700 40px/1.1 "Mountains of Christmas",Georgia,serif;color:var(--gold)}.cdown small{color:#fffaf0cc}
 .pgbox{background:#0003;border-radius:16px;padding:14px;margin:12px 0}.pgbox h3{margin:0 0 4px;color:var(--gold)}.pgsub{font-size:15px;color:var(--muted);margin:0 0 8px}
 .tq{font-weight:800;font-size:18px;margin:6px 0 10px}.topts{display:grid;gap:8px}.tres{font-weight:800}.tres.ok{color:#7be39b}.tres.no{color:#ff9a9a}
 .chal{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid #ffffff1a}.chal button{flex:0 0 auto}
@@ -1121,7 +1122,7 @@ function reelSlides(){
     {h:"Welcome to The Game of Ho's!", sub:"2026 edition 🎄", p:S?(AB?"Where are you playing from?":"Let's go over how it works."):"Let's get you in the game.", where:!!AB, entry:!S},
     {h:"Spot it, tap it", p:"Each card has 24 squares of things that happen over Christmas. When one happens, tap it.<br><br><b>Marking a square marks it on every open card that has it.</b> Tap again to undo.", vis:`<div class="rv"><div class="rvc"><i></i><i class="on">🎁</i><i></i><i></i></div><div class="rvc"><i></i><i></i><i class="on">🎁</i><i></i></div></div>`},
     {h:"Get a Ho", p:"5 in a row (across, down or diagonal) is a <b>Ho!</b> and unlocks a new card right away.<br><br>Yell “Ho!” after your first, “Ho Ho!” after your second. The third is a <b>“Ho Ho Ho!”</b> Go open a present! 🎁"},
-    {h:"New this year: the pregame", p:"The game starts early, on <b>Christmas Eve</b>. Before the cards open, play Christmas trivia and family challenges to earn up to <b>5 free squares</b>.<br><br>The cards start on their own at <b>8 AM on Christmas morning</b>, your time. Then use a free square on any square you want, 1 per card. 2 are ready at the start, and each Ho unlocks another."},
+    {h:"New this year: the pregame", p:"The game starts early, on <b>Christmas Eve</b>. Before the cards open, play Christmas trivia (new questions every hour) and family challenges to earn up to <b>5 free squares</b>.<br><br>The cards start on their own at <b>8 AM on Christmas morning</b>, your time. Then use a free square on any square you want, 1 per card. 2 are ready at the start, and each Ho unlocks another."},
     {h:"A new card every hour", p:"A fresh card is ready at the top of each hour, <b>from 8 AM to 10 PM your time</b>. It waits for you, so you won't miss it.<br><br>The next one is ready at the top of the hour after you open it. Open one at 4:15 and the next is ready at 5:00."},
     {h:"4 cards at a time", p:"You can have up to <b>4 open cards</b>. If all 4 are open when a new card is ready, you pick one to swap out for it.<br><br>So a stinker card never lasts more than an hour. Cards you finish or swap out stay in your history."},
     {h:"Sing it, talk trash", p:"♪ squares only count if you <b>sing it out loud</b>, or you're right there when someone else sings it.<br><br>Use <b>Trash talk</b> to ping everyone, and turn on notifications to hear when someone gets a Ho or your next card is ready."+(AB?`<br><br>Playing from ${sw}? Your cards get squares about your day there instead of US TV and football.`:"")},
@@ -1186,8 +1187,19 @@ function ensureCards(){
   return null;
 }
 function earnFree(){ if((S.free||0)>=PG.freeMax) return false; S.free=(S.free||0)+1; return true; }
+/* Trivia comes out a few questions at a time: perHour at the top of each hour from when the game was started,
+   only between 8 AM and 10 PM on the phone's clock, until the cards start. Everyone in a game gets the same order. */
+function triviaOrder(){ const a=PG.trivia.map((_,i)=>i), r=rng(hash("trivia|"+(S&&S.game||""))); for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
+function triviaReleased(){
+  const per=PG.perHour||3, end=Math.min(nowT(),startAt()); let t=floorHour((GAMEDOC&&GAMEDOC.createdAt)||nowT()), n=0;
+  for(;t<=end&&n*per<PG.trivia.length;t+=HOUR){ const h=new Date(t).getHours(); if(h>=CARD_FROM&&h<CARD_TO) n++; }
+  return Math.min(PG.trivia.length,n*per);
+}
+function nextTriviaAt(){ if(triviaReleased()>=PG.trivia.length) return 0; const t=nextReady(nowT()); return t<startAt()?t:0; }
+function untilText(t){ const m=Math.max(0,Math.ceil((t-nowT())/60000)), d=Math.floor(m/1440), h=Math.floor(m%1440/60), mm=m%60;
+  return d?`${d} day${d===1?'':'s'} ${h} hr`:h?`${h} hr ${mm} min`:`${mm} min`; }
 function nextTrivia(){
-  S.tdone=S.tdone||[]; const left=PG.trivia.map((_,i)=>i).filter(i=>!S.tdone.includes(i));
+  S.tdone=S.tdone||[]; const left=triviaOrder().slice(0,triviaReleased()).filter(i=>!S.tdone.includes(i));
   if(!left.length){ triv=null; return; }
   const i=left[Math.floor(Math.random()*left.length)], q=PG.trivia[i], opts=q.slice(1).map((t,k)=>({t,ok:k===0}));
   for(let a=opts.length-1;a>0;a--){const b=Math.floor(Math.random()*(a+1));[opts[a],opts[b]]=[opts[b],opts[a]];}
@@ -1210,7 +1222,9 @@ function renderPre(){
   const full=(S.free||0)>=PG.freeMax, right=S.tright||0, toNext=PG.triviaPerFree-right%PG.triviaPerFree;
   const host=ISHOST()||ADMIN;
   let tq;
-  if(!triv) tq=`<p>You answered every question! 🎓</p>`;
+  if(!triv&&triviaReleased()<PG.trivia.length){ nextTrivia(); }
+  const nta=nextTriviaAt();
+  if(!triv) tq=nta?`<p>You're all caught up! ${PG.perHour||3} new questions come out at <b>${esc(dayClock(nta))}</b>.</p>`:triviaReleased()<PG.trivia.length?`<p>You're all caught up! That's all the trivia before the cards start.</p>`:`<p>You answered every question! 🎓</p>`;
   else if(triv.pick==null) tq=`<p class="tq">${esc(triv.q)}</p><div class="topts">${triv.opts.map((o,k)=>`<button class="ghost" type="button" data-a="${k}">${esc(o.t)}</button>`).join('')}</div>`;
   else { const ok=triv.opts[triv.pick].ok, ans=triv.opts.find(o=>o.ok).t;
     tq=`<p class="tq">${esc(triv.q)}</p><p class="tres ${ok?'ok':'no'}">${ok?'Correct!':'Nope.'} ${ok?'':`It's “${esc(ans)}”.`}${triv.earned?' You earned a free square! ⭐':''}</p><button class="gold" id="tnext" type="button">Next question</button>`; }
@@ -1221,9 +1235,10 @@ function renderPre(){
       <div class="stat"><b>${(S.cdone||[]).length}</b><span>challenges</span></div>
     </div>
     ${S.game?`<div class="gbar">Game <b>${esc(S.game)}</b>${GAMEDOC&&GAMEDOC.hostName?` · hosted by ${esc(GAMEDOC.hostName)}`:''} <button class="ghost" id="inv" type="button">Invite</button></div>`:''}
+    <div class="cdown"><span>The cards start in</span><b>${esc(untilText(startAt()))}</b><small>Christmas morning at ${esc(clock(startAt()))}, your time</small></div>
     <div class="next"><b>It's the pregame!</b> The cards start at <b>8 AM on Christmas morning</b>, your time (${esc(dayClock(startAt()))}). Until then, earn free squares: 1 for each challenge, and 1 for every ${PG.triviaPerFree} trivia answers you get right (up to ${PG.freeMax}). Use them on any square once the cards start, 1 per card.${full?'<br><b>You maxed out your free squares!</b> Keep playing for bragging rights.':''}</div>
     ${pushBanner()}
-    <section class="pgbox"><h3>Christmas trivia</h3>${triv&&!full&&triv.pick==null?`<p class="pgsub">${toNext} more right for your next free square</p>`:''}${tq}</section>
+    <section class="pgbox"><h3>Christmas trivia</h3><p class="pgsub">${PG.perHour||3} new questions every hour${nta?`. Next batch at ${esc(dayClock(nta))}`:''}.</p>${triv&&!full&&triv.pick==null?`<p class="pgsub">${toNext} more right for your next free square</p>`:''}${tq}</section>
     <section class="pgbox"><h3>Challenges</h3><p class="pgsub">Honor system. Everyone gets a ping when you finish one.</p>
       ${chalPick.length?chalPick.map(i=>`<div class="chal"><span>${esc(PG.challenges[i])}</span><button class="gold" type="button" data-c="${i}">Done!</button></div>`).join('')+`<button class="small" id="cshuf" type="button">Show me different ones</button>`:'<p>You did every challenge! 🏆</p>'}
     </section>
@@ -1316,7 +1331,7 @@ window.addEventListener("hashchange",()=>{if(location.hash==="#admin")go("admin"
 window.__bingo={get S(){return S},showSticker,advance,layout,ITEMS,get LIST(){return LIST},get online(){return online},get ADMIN(){return ADMIN}};
 start();
 /* ---------- Updates: when a new version is published, reload (progress is saved on the phone and online) ---------- */
-const APP_VERSION = "2026-12-14.16";
+const APP_VERSION = "2026-12-14.17";
 let updating=false;
 async function checkUpdate(){
   if(updating||location.protocol!=="https:") return;
