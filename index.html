@@ -114,6 +114,7 @@ main{max-width:620px;margin:0 auto;padding:14px max(10px,env(safe-area-inset-rig
 .ed .row.ro{cursor:default}
 .box{max-height:calc(100dvh - 32px);overflow:auto}
 .btnlink{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;border-radius:14px;min-height:44px;padding:10px 18px;font-weight:800;flex:1 1 100px}
+.pep{text-align:center;color:var(--gold);font-weight:800;font-style:italic;font-size:18px;margin:10px 4px 4px}
 .gcrow{display:flex;gap:8px;align-items:stretch}.gcrow input{flex:1;min-width:0}.gcrow button{flex:0 0 auto;padding:8px 12px}
 .jland h2{text-align:center;margin:4px 0 12px}.jbox{background:#0003;border-radius:16px;padding:14px;margin:12px 0;text-align:center}.jbox h3{margin:0 0 6px}.jbox p{margin:6px 0}.jbox button{width:100%;margin-top:8px}
 .ipre{text-align:left;margin:4px 0 10px}.ipre summary{cursor:pointer;font-weight:700}
@@ -461,6 +462,7 @@ function render(){
     ${!over&&S.toShare&&$("ov").hidden?`<div class="next inst"><b>Share your ${S.toShare.type==="present"?"Ho Ho Ho":S.toShare.n===2?"Ho Ho":"Ho"} with the group?</b><br><button class="gold" id="shnow" type="button" style="margin-top:8px">Share my Ho</button> <button class="ghost" id="shno" type="button" style="margin-top:8px">No thanks</button></div>`:''}
     ${over?'':`<div class="next">${nextTxt}</div>`}
     ${over?'':pushBanner()}
+    ${over?'':pepLine(op,now)}
     ${card}
     ${done.length?`<div class="history">Finished cards${retired?` (${retired} retired)`:''}. Tap one to look at it.<div class="chips">${done.map(d=>`<button class="chip${d.done==='bingo'?' win':''}" type="button" data-p="${d.k}" aria-current="${d.k===view}">Card ${d.k}: ${d.done==='bingo'?'Ho!':'retired'}</button>`).join('')}</div></div>`:''}
     <div class="tools">
@@ -906,6 +908,7 @@ function celebrate(ks,nk,startB,from){
 /* ---------- Trash talk: on-demand pings to the group (one every 90 seconds) ---------- */
 /* [button, notification title, notification body]; {n} = name, {h} = "3 Ho's". A random 4 show each time. */
 const TAUNTS = [
+  ["About to get a Ho… fo sho","{n} is about to get a Ho… fo sho","{n} has {h} and another one is coming. Fo sho."],
   ["Tell everyone about my Ho's","{n} is bragging about their Ho's","{n} has {h} and wants everyone to know it."],
   ["How many Ho's you got?","{n} wants to know how many Ho's you got","{n} has {h}. Can you top that?"],
   ["Your Ho game is weak","{n} says your Ho game is weak","{h} and counting. Prove them wrong."],
@@ -1062,6 +1065,34 @@ function tickNow(){
 setInterval(tickNow,30000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)tickNow();});
 
+/* ---------- Pep talk: one line on the game screen that reacts to how you're doing ---------- */
+const PEP={
+  one:["You're so close to a Ho.","One square. That's all that stands between you and a Ho.","Easy now. Don't finish too early.","It's right there. You can almost touch it."],
+  three:["You about to get a Ho… fo sho.","Things are heating up on this card.","Three in a row. Keep that rhythm going."],
+  none:["Man, you got no Ho's.","Zero Ho's. Grandma has more Ho's than you.","Still no Ho? Maybe lower your standards."],
+  just:["Look at you, getting some Ho action.","Ho secured. Act casual.","Smooth. Real smooth."],
+  present:["One more Ho and you get to unwrap something.","Ho Ho Ho is so close you can smell the wrapping paper."],
+  dry:["It's been a while, huh? Happens to the best of us.","Your Ho's have gone cold. Time to warm things up."],
+  any:["Eyes on the screen. Ho's don't find themselves.","Mark those squares like you mean it.","Somebody's getting lucky tonight. Could be you."]
+};
+let pepNow=null; const pepLast={};
+function pepLine(op,now){
+  const best=Math.max(0,...op.flatMap(o=>LINES.map(l=>l.reduce((a,i)=>a+(o.m[i]?1:0),0))));
+  const hos=S.cards.filter(x=>x.done==="bingo"), lastHo=hos.length?Math.max(...hos.map(x=>x.doneAt)):0;
+  const first=Math.min(...S.cards.map(x=>x.at)), MIN=60000;
+  const sit = lastHo&&now-lastHo<10*MIN ? "just"
+    : best>=4 ? (S.bingos%PER_PRESENT===PER_PRESENT-1?"present":"one")
+    : !S.bingos&&now-first>45*MIN ? "none"
+    : best>=3 ? "three"
+    : S.bingos&&now-lastHo>60*MIN ? "dry"
+    : S.bingos%PER_PRESENT===PER_PRESENT-1 ? "present" : "any";
+  if(!pepNow||pepNow.sit!==sit||now>pepNow.until){
+    const L=PEP[sit]; let i=Math.floor(Math.random()*L.length);
+    if(L.length>1&&i===pepLast[sit]) i=(i+1)%L.length;
+    pepLast[sit]=i; pepNow={sit,i,until:now+10*MIN};
+  }
+  return `<p class="pep">${esc(PEP[sit][pepNow.i])}</p>`;
+}
 /* ---------- Join links: ?join=CODE ---------- */
 let joinHere=false;
 function pickCode(t){ t=String(t||"").toUpperCase();
@@ -1096,7 +1127,7 @@ window.addEventListener("hashchange",()=>{if(location.hash==="#admin")go("admin"
 window.__bingo={get S(){return S},showSticker,advance,layout,ITEMS,get LIST(){return LIST},get online(){return online},get ADMIN(){return ADMIN}};
 start();
 /* ---------- Updates: when a new version is published, reload (progress is saved on the phone and online) ---------- */
-const APP_VERSION = "2026-12-14.8";
+const APP_VERSION = "2026-12-14.9";
 let updating=false;
 async function checkUpdate(){
   if(updating||location.protocol!=="https:") return;
