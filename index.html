@@ -739,8 +739,8 @@ function installPlan(){
   if(IOS&&IOS_OTHER&&!IOS_CHROME) return {where:"none",steps:[
     `Open <b>gameofhos.github.io</b> in <b>Safari</b> ${ICON.safari}. This browser can't add it to your Home Screen.`]};
   if(IOS_CHROME) return {where:"top",steps:[
-    `Tap the <b>Share</b> button ${ICON.share} at the <b>top right</b>, next to the web address.`,
-    `Scroll down and tap <b>Add to Home Screen</b> ${ICON.add}.`,
+    `In Chrome, tap the <b>Share</b> button ${ICON.share} at the <b>right end of the address bar</b> (at the top, or at the bottom if you moved the address bar there). No Share button? Tap ${ICON.dots} at the bottom right, then <b>Share</b>.`,
+    `Scroll down and tap <b>Add to Home Screen</b> ${ICON.add}. You may need to tap <b>View More</b> first.`,
     `Tap <b>Add</b>. Then open the game from the new Ho's icon on your Home Screen.`]};
   if(IPAD) return {where:"top",steps:[
     `Tap the <b>Share</b> button ${ICON.share} at the <b>top right</b> of Safari. (If you don't see it, tap ${ICON.dots} first.)`,
