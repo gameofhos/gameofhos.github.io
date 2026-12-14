@@ -115,6 +115,11 @@ main{max-width:620px;margin:0 auto;padding:14px max(10px,env(safe-area-inset-rig
 .box{max-height:calc(100dvh - 32px);overflow:auto}
 .btnlink{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;border-radius:14px;min-height:44px;padding:10px 18px;font-weight:800;flex:1 1 100px}
 .abchk{display:flex;gap:10px;align-items:center;justify-content:center;font-weight:700;margin:12px 0 4px}.abchk input{width:22px;height:22px;min-height:0}
+.reel{text-align:center}.reel button:disabled{opacity:.4}.reel h2{margin:4px 0 10px}.reel p{text-align:left}.rsub{color:var(--gold);font-weight:800;letter-spacing:.05em}
+.rdots{display:flex;gap:6px;justify-content:center;margin:12px 0 4px}.rdots i{width:8px;height:8px;border-radius:50%;background:#ffffff40}.rdots i.on{background:var(--gold)}
+.rwhere{display:grid;gap:10px;margin:10px 0}.rwhere button{font-size:20px;min-height:56px}
+.rv{display:flex;gap:14px;justify-content:center;margin:6px 0}.rvc{display:grid;grid-template-columns:repeat(2,34px);gap:4px;background:var(--card);padding:6px;border-radius:8px}
+.rvc i{height:34px;border-radius:6px;background:#e9dfc9;font-style:normal;display:flex;align-items:center;justify-content:center}.rvc i.on{background:var(--gold)}
 .pgbox{background:#0003;border-radius:16px;padding:14px;margin:12px 0}.pgbox h3{margin:0 0 4px;color:var(--gold)}.pgsub{font-size:15px;color:var(--muted);margin:0 0 8px}
 .tq{font-weight:800;font-size:18px;margin:6px 0 10px}.topts{display:grid;gap:8px}.tres{font-weight:800}.tres.ok{color:#7be39b}.tres.no{color:#ff9a9a}
 .chal{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid #ffffff1a}.chal button{flex:0 0 auto}
@@ -329,6 +334,9 @@ function layout(name,gen,k,list){
   const pick=idx.slice(0,24); pick.splice(12,0,-1); return pick;
 }
 const floorHour = t => {const d=new Date(t);d.setMinutes(0,0,0);return d.getTime();};
+/* Hourly cards only become ready between 8 AM and 10 PM on the phone's own clock (last one at 9 PM, then 8 AM). */
+const CARD_FROM = 8, CARD_TO = 22;
+const nextReady = t => { const d=new Date(floorHour(t)+HOUR), h=d.getHours(); if(h>=CARD_FROM&&h<CARD_TO) return d.getTime(); if(h>=CARD_TO) d.setDate(d.getDate()+1); d.setHours(CARD_FROM,0,0,0); return d.getTime(); };
 const clock = t => new Date(t).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});
 const dayClock = t => {const d=new Date(t),n=new Date();return (d.toDateString()===n.toDateString()?"":d.toLocaleDateString([], {weekday:"short"})+" ")+clock(t);};
 
@@ -337,7 +345,7 @@ const nowT = () => Date.now() + ((S&&S.skew)||0);  /* skew: temporary test time 
 
 function fresh(name,gen){
   const now=Date.now();
-  const s={v:1,name,gen,start:now,readyAt:floorHour(now)+HOUR,next:1,bingos:0,seen:0,cards:[]};
+  const s={v:1,name,gen,start:now,readyAt:nextReady(now),next:1,bingos:0,seen:0,cards:[]};
   unlock(s,now,"start"); return s;
 }
 function unlock(s,t,why){
@@ -355,11 +363,11 @@ function advance(s){
 const ready = () => S && !ENDED() && nowT()>=S.readyAt;
 function openHourly(){
   if(!ready()||open(S).length>=MAX_OPEN||pool().length<24) return;
-  const now=nowT(); view=unlock(S,now,"hour"); S.readyAt=floorHour(now)+HOUR; save(); render();
+  const now=nowT(); view=unlock(S,now,"hour"); S.readyAt=nextReady(now); save(); render();
 }
 function swapOut(k){
   const c=S.cards.find(x=>x.k===k); if(!c||c.done||!ready()||pool().length<24) return;
-  const now=nowT(); c.done="retired"; c.doneAt=now; S.readyAt=floorHour(now)+HOUR;
+  const now=nowT(); c.done="retired"; c.doneAt=now; S.readyAt=nextReady(now);
   view=unlock(S,now,"swap"); save(); render();
 }
 const won = m => LINES.find(l=>l.every(i=>m[i]));
@@ -378,7 +386,7 @@ async function begin(name,gen,game,tryRemote){
 }
 function fresh2(name,gen,game){
   const now=Date.now();
-  const s={v:1,name,gen,game,start:now,readyAt:floorHour(now)+HOUR,next:1,bingos:0,seen:0,cards:[]};
+  const s={v:1,name,gen,game,start:now,readyAt:nextReady(now),next:1,bingos:0,seen:0,cards:[]};
   if(AB&&START_ABROAD) s.abroad=1;
   return s;  /* the first card is dealt by ensureCards, once we know the game isn't in its pregame */
 }
@@ -407,17 +415,18 @@ function render(){
       <input id="nm" autocomplete="given-name" maxlength="30" placeholder="Your name" value="${esc(last?last.name:"")}">
       <label for="gc" style="margin-top:16px">Join a game</label>
       <div class="gcrow"><input id="gc" class="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Game code" value="${esc(code)}">${navigator.clipboard&&navigator.clipboard.readText?'<button class="ghost" type="button" id="pst">Paste code</button>':''}</div>
-      ${AB?`<label class="abchk"><input type="checkbox" id="abr"${AB.tz.test(TZ)?' checked':''}> I'm playing from ${esc(AB.place)} ${AB.flag}</label>`:''}
+      ${AB?`<label class="abchk"><input type="checkbox" id="abr"${(store.raw(WHERE)?store.raw(WHERE)==="abroad":AB.tz.test(TZ))?' checked':''}> I'm playing from ${esc(AB.place)} ${AB.flag}</label>`:''}
       <button class="gold" type="submit">Join game</button>
       <div class="or">or</div>
       <button class="redb" type="button" id="newg">Start a new game</button>
       <p class="msg" id="smsg" role="status"></p>
+      <button class="ghost" type="button" id="howp">How to play</button>
       ${installCard()}
       <ul class="rules">
         <li>One person starts a game and shares its code. Everyone else joins with the code.</li>
         <li>Tap a square when it happens. It gets marked on all your open cards. Tap again to undo.</li>
         <li>5 in a row (across, down or diagonal) is a Ho! It unlocks a new card.</li>
-        <li>A new card is also ready at the top of each hour. Open it whenever you like. The next one is ready at the top of the hour after you open it.</li>
+        <li>A new card is also ready at the top of each hour, from 8 AM to 10 PM your time. Open it whenever you like. The next one is ready at the top of the hour after you open it.</li>
         <li>Up to ${MAX_OPEN} cards can be open at once. If all ${MAX_OPEN} are open, you pick a card to swap out for the hourly one.</li>
         <li>♪ squares only count if you sing it out loud!</li>
         <li>Yell “Ho!” after your first, “Ho Ho!” after your second. The third is a “Ho Ho Ho!”: go open a present!</li>
@@ -429,7 +438,7 @@ function render(){
       const r=await findGame(g); if(r!=="ok"){$("smsg").textContent=r;return;}
       if(jq) history.replaceState(null,"",location.pathname);
       const last=store.get(LAST),same=last&&norm(last.name)===norm(n)&&last.game===g;begin(n,same?last.gen:0,g,!same);};
-    bindInstall();
+    bindInstall(); $("howp").onclick=()=>showReel(0);
     $("gc").addEventListener("input",()=>{const v=$("gc").value;if(v.length>6){const c=pickCode(v);$("gc").value=c||v.slice(0,6).toUpperCase();}});
     if($("pst"))$("pst").onclick=async()=>{try{const c=pickCode(await navigator.clipboard.readText());if(c){$("gc").value=c;$("smsg").textContent="";}else $("smsg").textContent="No game code found in what you copied. Type it in instead.";}catch(e){$("smsg").textContent="Couldn't paste. Press and hold the box and tap Paste, or type the code.";}};
     $("newg").onclick=async()=>{const n=nameOk();if(!n)return;
@@ -487,6 +496,7 @@ function render(){
     <div class="tools">
       ${S.game&&online&&!over?'<button class="gold" id="taunt" type="button">Trash talk</button>':''}
       <button class="ghost" id="swap" type="button">Switch player</button>
+      <button class="ghost" id="howp" type="button">How to play</button>
     </div>
     ${AB&&!over?`<div class="tools"><button class="ghost" id="abt" type="button">${S.abroad?`${AB.flag} Playing from ${esc(AB.place)}: on`:`Playing from ${esc(AB.place)}? ${AB.flag}`}</button></div>`:''}
     ${TEST||ADMIN?`<div class="tools"><button class="ghost" id="skip" type="button">Admin test: skip ahead 1 hour${S.skew?` (now +${Math.round(S.skew/HOUR)}h)`:''}</button></div>`:''}`;
@@ -501,6 +511,7 @@ function render(){
   bindInstall();
   if($("inv"))$("inv").onclick=()=>showInvite(false);
   if($("again"))$("again").onclick=()=>{S=null;view=null;store.put(LAST,JSON.stringify({name:store.get(LAST).name,gen:0,game:""}));listenGame(null);render();};
+  if($("howp"))$("howp").onclick=()=>showReel(0);
   if($("usef"))$("usef").onclick=()=>{freeMode=true;render();}; if($("cxf"))$("cxf").onclick=()=>{freeMode=false;render();};
   if($("opn"))$("opn").onclick=openHourly; if($("swp"))$("swp").onclick=()=>askSwap(c.k); if($("skip"))$("skip").onclick=()=>{S.skew=(S.skew||0)+HOUR;save();tickNow();}; $("swap").onclick=()=>{S=null;view=null;listenGame(null);render();};
   if($("abt"))$("abt").onclick=()=>dialog(`<h2>${AB.flag} Playing from ${esc(AB.place)}</h2><p>${S.abroad?`Your new cards have ${esc(AB.place)} squares instead of US TV and football. Turn this off to go back to the home squares.`:`Turn this on if you're in ${esc(AB.place)}. Your new cards will swap US TV and football for squares about your day there, and everyone's pings will say where you are.`}</p><p style="font-size:16px">Cards you already have stay the same.</p>
@@ -1102,6 +1113,36 @@ function tickNow(){
 setInterval(tickNow,30000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)tickNow();});
 
+/* ---------- Welcome reel (2026): where you're playing from, then the rules and what's new ---------- */
+const WKEY="hos:welcome2026", WHERE="hos:where";
+function reelSlides(){
+  const sw=AB?`${esc(AB.place)} ${AB.flag}`:"";
+  return [
+    {h:"Welcome to The Game of Ho's!", sub:"2026 edition 🎄", p:AB?"First things first. Where are you playing from?":"Let's go over how it works.", where:!!AB},
+    {h:"Spot it, tap it", p:"Each card has 24 squares of things that happen over Christmas. When one happens, tap it.<br><br><b>Marking a square marks it on every open card that has it.</b> Tap again to undo.", vis:`<div class="rv"><div class="rvc"><i></i><i class="on">🎁</i><i></i><i></i></div><div class="rvc"><i></i><i></i><i class="on">🎁</i><i></i></div></div>`},
+    {h:"Get a Ho", p:"5 in a row (across, down or diagonal) is a <b>Ho!</b> and unlocks a new card right away.<br><br>Yell “Ho!” after your first, “Ho Ho!” after your second. The third is a <b>“Ho Ho Ho!”</b> Go open a present! 🎁"},
+    {h:"New this year: the pregame", p:"The game starts early, on <b>Christmas Eve</b>. Before the cards open, play Christmas trivia and family challenges to earn up to <b>5 free squares</b>.<br><br>When Andy kicks off the game, use each free square on any square you want."},
+    {h:"A new card every hour", p:"A fresh card is ready at the top of each hour, <b>from 8 AM to 10 PM your time</b>. It waits for you, so you won't miss it.<br><br>The next one is ready at the top of the hour after you open it. Open one at 4:15 and the next is ready at 5:00."},
+    {h:"4 cards at a time", p:"You can have up to <b>4 open cards</b>. If all 4 are open when a new card is ready, you pick one to swap out for it.<br><br>So a stinker card never lasts more than an hour. Cards you finish or swap out stay in your history."},
+    {h:"Sing it, talk trash", p:"♪ squares only count if you <b>sing it out loud</b>.<br><br>Use <b>Trash talk</b> to ping everyone, and turn on notifications to hear when someone gets a Ho or your next card is ready."+(AB?`<br><br>Playing from ${sw}? Your cards get squares about your day there instead of US TV and football.`:"")},
+    {h:"That's it. Go get some Ho's!", p:"You can watch this again anytime from <b>How to play</b>.", last:true}
+  ];
+}
+function showReel(i){
+  i=i||0; const L=reelSlides(), sl=L[i], w=store.raw(WHERE);
+  const dots=`<div class="rdots">${L.map((_,k)=>`<i${k===i?' class="on"':''}></i>`).join('')}</div>`;
+  const where=sl.where?`<div class="rwhere"><button class="${w==="home"?"gold":"ghost"}" type="button" data-w="home">Texas 🤠</button><button class="${w==="abroad"?"gold":"ghost"}" type="button" data-w="abroad">${esc(AB.place)} ${AB.flag}</button></div>`:'';
+  dialog(`<div class="reel">${sl.sub?`<div class="rsub">${sl.sub}</div>`:''}<h2>${sl.h}</h2>${sl.vis||''}<p>${sl.p}</p>${where}
+    ${dots}<div class="btns">${i?'<button class="ghost" id="rb" type="button">Back</button>':''}<button class="gold" id="rn" type="button"${sl.where&&!w?' disabled':''}>${sl.last?"Let's play!":"Next"}</button></div>
+    ${sl.last?'':'<button class="small" id="rs" type="button">Skip</button>'}</div>`,()=>{
+      store.put(WKEY,"1");
+      document.querySelectorAll("[data-w]").forEach(b=>b.onclick=()=>{const v=b.dataset.w;store.put(WHERE,v);
+        if(S){if(v==="abroad")S.abroad=1;else delete S.abroad;save();} showReel(i);});
+      if($("rb"))$("rb").onclick=()=>showReel(i-1);
+      $("rn").onclick=()=>{if(sl.last){close();render();}else showReel(i+1);};
+      if($("rs"))$("rs").onclick=()=>{close();render();};
+    },true);
+}
 /* ---------- Pregame (pregame.js): trivia and challenges earn free squares until the host kicks off the game ---------- */
 const PG = window.PREGAME||{freeMax:0,triviaPerFree:3,trivia:[],challenges:[]};
 let gameWait=0, waitT=null, freeMode=false, triv=null, chalPick=null;
@@ -1116,7 +1157,7 @@ function ensureCards(){
   if(!S.cards.length||stale){
     if(pool().length<24) return null;
     const now=nowT(); S.cards=[]; S.next=1; S.start=Date.now(); S.dealtAt=Date.now(); delete S.toShare;
-    view=unlock(S,now,"start"); S.readyAt=floorHour(now)+HOUR; save();
+    view=unlock(S,now,"start"); S.readyAt=nextReady(now); save();
   }
   return null;
 }
@@ -1166,10 +1207,11 @@ function renderPre(){
     <div class="tools">
       ${S.game&&online?'<button class="gold" id="taunt" type="button">Trash talk</button>':''}
       <button class="ghost" id="swap" type="button">Switch player</button>
+      <button class="ghost" id="howp" type="button">How to play</button>
     </div>
     ${AB?`<div class="tools"><button class="ghost" id="abt" type="button">${S.abroad?`${AB.flag} Playing from ${esc(AB.place)}: on`:`Playing from ${esc(AB.place)}? ${AB.flag}`}</button></div>`:''}`;
   if($("pushon"))$("pushon").onclick=turnOnPush; bindInstall();
-  if($("kick"))$("kick").onclick=kickOff;
+  if($("kick"))$("kick").onclick=kickOff; if($("howp"))$("howp").onclick=()=>showReel(0);
   if($("inv"))$("inv").onclick=()=>showInvite(false);
   if($("taunt"))$("taunt").onclick=showTaunts;
   $("swap").onclick=()=>{S=null;view=null;listenGame(null);render();};
@@ -1240,6 +1282,7 @@ function joinLanding(c){
 }
 function start(){
   initOnline();
+  if(!store.raw(WKEY)) setTimeout(()=>{ if($("ov").hidden) showReel(0); },600);
   const last=store.get(LAST);
   const jq=((location.search.match(/[?&]join=([A-Za-z0-9]{4,8})/)||[])[1]||"").toUpperCase();
   if(jq&&last&&last.game===jq){ history.replaceState(null,"",location.pathname); begin(last.name,last.gen||0,last.game,true); return; }
@@ -1250,7 +1293,7 @@ window.addEventListener("hashchange",()=>{if(location.hash==="#admin")go("admin"
 window.__bingo={get S(){return S},showSticker,advance,layout,ITEMS,get LIST(){return LIST},get online(){return online},get ADMIN(){return ADMIN}};
 start();
 /* ---------- Updates: when a new version is published, reload (progress is saved on the phone and online) ---------- */
-const APP_VERSION = "2026-12-14.13";
+const APP_VERSION = "2026-12-14.14";
 let updating=false;
 async function checkUpdate(){
   if(updating||location.protocol!=="https:") return;
