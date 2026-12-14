@@ -112,6 +112,7 @@ main{max-width:620px;margin:0 auto;padding:14px max(10px,env(safe-area-inset-rig
 .nav button{flex:1 1 auto;background:var(--bg2);color:var(--snow);border:2px solid #ffffff33;padding:6px 6px;font-size:clamp(13px,3.6vw,15px);white-space:nowrap}
 .nav button[aria-current=true]{background:var(--gold);color:var(--cardink);border-color:var(--gold)}
 .ed .row.ro{cursor:default}
+.ver{text-align:center;color:#cfe3d699;font-size:12px;padding:0 0 calc(14px + env(safe-area-inset-bottom))}
 .upd{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:30;font-size:17px;box-shadow:0 6px 20px #000a}
 .ic{width:1.35em;height:1.35em;vertical-align:-.3em;display:inline-block;color:#4da3ff;background:#fff;border-radius:6px;padding:2px;box-sizing:content-box}
 .inst{border:2px solid var(--gold);margin-top:14px}
@@ -161,6 +162,7 @@ main{max-width:620px;margin:0 auto;padding:14px max(10px,env(safe-area-inset-rig
 
 <div class="ov" id="ov" hidden role="dialog" aria-modal="true"><div class="box" id="box"></div></div>
 <div class="conf" id="conf" aria-hidden="true"></div>
+<footer class="ver" id="ver"></footer>
 
 <script src="vendor/firebase-app-compat.js"></script>
 <script src="vendor/firebase-auth-compat.js"></script>
@@ -983,7 +985,7 @@ window.addEventListener("hashchange",()=>{if(location.hash==="#admin")go("admin"
 window.__bingo={get S(){return S},showSticker,advance,layout,ITEMS,get LIST(){return LIST},get online(){return online},get ADMIN(){return ADMIN}};
 start();
 /* ---------- Updates: when a new version is published, reload (progress is saved on the phone and online) ---------- */
-const APP_VERSION = "2026-12-14.1";
+const APP_VERSION = "2026-12-14.2";
 let updating=false;
 async function checkUpdate(){
   if(updating||location.protocol!=="https:") return;
@@ -1001,6 +1003,7 @@ window.addEventListener("pageshow",checkUpdate);
 setInterval(checkUpdate,15*60e3);
 if("serviceWorker" in navigator&&location.protocol==="https:") navigator.serviceWorker.register("sw.js").catch(()=>{});
 setTimeout(checkUpdate,1500);
+$("ver").textContent="Version "+APP_VERSION;
 }
 </script>
 </body>
