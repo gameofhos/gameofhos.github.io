@@ -112,6 +112,17 @@ main{max-width:620px;margin:0 auto;padding:14px max(10px,env(safe-area-inset-rig
 .nav button{flex:1 1 auto;background:var(--bg2);color:var(--snow);border:2px solid #ffffff33;padding:6px 6px;font-size:clamp(13px,3.6vw,15px);white-space:nowrap}
 .nav button[aria-current=true]{background:var(--gold);color:var(--cardink);border-color:var(--gold)}
 .ed .row.ro{cursor:default}
+.ic{width:1.35em;height:1.35em;vertical-align:-.3em;display:inline-block;color:#4da3ff;background:#fff;border-radius:6px;padding:2px;box-sizing:content-box}
+.inst{border:2px solid var(--gold);margin-top:14px}
+.start .inst{text-align:center}
+.isteps{text-align:left;font-size:18px;font-weight:700;padding-left:26px;margin:6px 0 16px}
+.isteps li{margin:0 0 12px}
+.iarrow{position:fixed;width:56px;height:84px;z-index:12;pointer-events:none;animation:bob 1s ease-in-out infinite alternate;filter:drop-shadow(0 2px 4px #000a)}
+.iarrow.bottom{bottom:calc(6px + env(safe-area-inset-bottom))}
+.iarrow.top{top:calc(4px + env(safe-area-inset-top));transform:rotate(180deg);animation-name:bobup}
+.iarrow.right{right:14px}
+@keyframes bob{from{translate:0 -10px}to{translate:0 4px}}
+@keyframes bobup{from{translate:0 10px}to{translate:0 -4px}}
 .gbar{text-align:center;color:var(--muted);font-size:15px;margin:-4px 0 10px}
 .gbar b{color:var(--gold);letter-spacing:2px}
 .gbar button{min-height:34px;padding:4px 12px;font-size:14px;margin-left:6px}
@@ -368,6 +379,7 @@ function render(){
       <div class="or">or</div>
       <button class="redb" type="button" id="newg">Start a new game</button>
       <p class="msg" id="smsg" role="status"></p>
+      ${installCard()}
       <ul class="rules">
         <li>One person starts a game and shares its code. Everyone else joins with the code.</li>
         <li>Tap a square when it happens. It gets marked on all your open cards. Tap again to undo.</li>
@@ -384,6 +396,7 @@ function render(){
       const r=await findGame(g); if(r!=="ok"){$("smsg").textContent=r;return;}
       if(jq) history.replaceState(null,"",location.pathname);
       const last=store.get(LAST),same=last&&norm(last.name)===norm(n)&&last.game===g;begin(n,same?last.gen:0,g,!same);};
+    bindInstall();
     $("newg").onclick=async()=>{const n=nameOk();if(!n)return;
       $("smsg").textContent="Starting a game…";
       const g=await createGame(n); if(!g){$("smsg").textContent="Couldn't start a game. Check your internet and try again.";return;}
@@ -441,6 +454,7 @@ function render(){
   if($("pstk"))$("pstk").onclick=()=>showSticker(c.k);
   app.querySelectorAll(".sq[data-i]").forEach(b=>b.onclick=()=>tap(+b.dataset.i));
   if($("pushon"))$("pushon").onclick=turnOnPush;
+  bindInstall();
   if($("inv"))$("inv").onclick=()=>showInvite(false);
   if($("again"))$("again").onclick=()=>{S=null;view=null;store.put(LAST,JSON.stringify({name:store.get(LAST).name,gen:0,game:""}));listenGame(null);render();};
   $("newc").onclick=askNew; if($("opn"))$("opn").onclick=openHourly; if($("swp"))$("swp").onclick=()=>askSwap(c.k); if($("skip"))$("skip").onclick=()=>{S.skew=(S.skew||0)+HOUR;save();tickNow();}; $("swap").onclick=()=>{S=null;view=null;listenGame(null);render();};
@@ -681,8 +695,10 @@ function pushSupported(){
   try{ return !!(window.FIREBASE_VAPID_KEY && online && "Notification" in window && "serviceWorker" in navigator && "PushManager" in window && firebase.messaging && firebase.messaging.isSupported()); }catch(e){ return false; }
 }
 function pushBanner(){
-  if(!S||!window.FIREBASE_VAPID_KEY) return '';
-  if(IOS&&!STANDALONE) return `<div class="next">Tip: add this game to your Home Screen (tap Share, then Add to Home Screen) and play from there to get a ping when your next card is ready.</div>`;
+  if(!S) return '';
+  if(installPlan()) return installCard();
+  if(!window.FIREBASE_VAPID_KEY) return '';
+  if(installPlan()) return installCard();
   if(!pushSupported()||Notification.permission!=="default") return '';
   return `<div class="next"><b>Want a ping when your next card is ready?</b><br><button class="gold" id="pushon" type="button" style="margin-top:8px">Turn on notifications</button></div>`;
 }
@@ -698,6 +714,67 @@ async function registerPush(){
     const token=await MSG.getToken({vapidKey:window.FIREBASE_VAPID_KEY,serviceWorkerRegistration:reg});
     if(token) await DB.doc("tokens/"+token).set({pid:pid(S.name),name:S.name,game:S.game||"",tz:TZ,at:Date.now()});
   }catch(e){ console.warn("push",e); }
+}
+
+/* ---------- Add to Home Screen helper ---------- */
+const UA = navigator.userAgent;
+const ANDROID = /Android/i.test(UA);
+const IPAD = /iPad/.test(UA) || (navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const IOS_OTHER = IOS && /CriOS|FxiOS|EdgiOS|OPiOS|GSA\/|DuckDuckGo|YaBrowser/.test(UA);
+const IOS_CHROME = IOS && /CriOS/.test(UA);
+const SAMSUNG = /SamsungBrowser/i.test(UA);
+let installEvt=null;
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvt=e;if(screen==="game")render();});
+window.addEventListener("appinstalled",()=>{installEvt=null;close();render();});
+const ICON = {
+  share:'<svg viewBox="0 0 24 24" class="ic"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 10H6.5A1.5 1.5 0 0 0 5 11.5v8A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 17.5 10H16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  dots:'<svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="12" r="10.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="7.5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="16.5" cy="12" r="1.6" fill="currentColor"/></svg>',
+  vdots:'<svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="5" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="19" r="2" fill="currentColor"/></svg>',
+  burger:'<svg viewBox="0 0 24 24" class="ic"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
+  add:'<svg viewBox="0 0 24 24" class="ic"><rect x="3.5" y="3.5" width="17" height="17" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 8v8M8 12h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  safari:'<svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M15.5 8.5 13 13l-4.5 2.5L11 11z" fill="currentColor"/></svg>'
+};
+/* Which phone and browser, where its button is, and the steps. */
+function installPlan(){
+  if(STANDALONE) return null;
+  if(IOS&&IOS_OTHER&&!IOS_CHROME) return {where:"none",steps:[
+    `Open <b>gameofhos.github.io</b> in <b>Safari</b> ${ICON.safari}. This browser can't add it to your Home Screen.`]};
+  if(IOS_CHROME) return {where:"top",steps:[
+    `Tap the <b>Share</b> button ${ICON.share} at the <b>top right</b>, next to the web address.`,
+    `Scroll down and tap <b>Add to Home Screen</b> ${ICON.add}.`,
+    `Tap <b>Add</b>. Then open the game from the new Ho's icon on your Home Screen.`]};
+  if(IPAD) return {where:"top",steps:[
+    `Tap the <b>Share</b> button ${ICON.share} at the <b>top right</b> of Safari. (If you don't see it, tap ${ICON.dots} first.)`,
+    `Tap <b>Add to Home Screen</b> ${ICON.add}. You may need to scroll or tap <b>View More</b>.`,
+    `Tap <b>Add</b>. Then open the game from the new Ho's icon on your Home Screen.`]};
+  if(IOS) return {where:"bottom",steps:[
+    `Tap the <b>three dots</b> ${ICON.dots} at the <b>bottom right</b>, next to the web address. (On older iPhones, tap the <b>Share</b> button ${ICON.share} at the bottom middle and skip step 2.)`,
+    `Tap <b>Share</b> ${ICON.share}.`,
+    `Scroll down and tap <b>Add to Home Screen</b> ${ICON.add}. You may need to tap <b>View More</b> first.`,
+    `Leave <b>Open as Web App</b> on and tap <b>Add</b>. Then open the game from the new Ho's icon on your Home Screen.`]};
+  if(ANDROID&&SAMSUNG) return {where:"bottom",steps:[
+    `Tap the <b>menu</b> ${ICON.burger} at the <b>bottom right</b>.`,
+    `Tap <b>Add page to</b>, then <b>Home screen</b>.`,
+    `Tap <b>Add</b>. Then open the game from the new Ho's icon.`]};
+  if(ANDROID) return {where:"top",steps:[
+    `Tap the <b>menu</b> ${ICON.vdots} at the <b>top right</b> of Chrome.`,
+    `Tap <b>Add to Home screen</b> ${ICON.add} (it may say <b>Install app</b>).`,
+    `Tap <b>Install</b> or <b>Add</b>. Then open the game from the new Ho's icon.`]};
+  return null;
+}
+function installCard(){
+  const p=installPlan(); if(!p) return '';
+  return `<div class="next inst"><b>Get the game on your Home Screen</b><br>It opens like an app${window.FIREBASE_VAPID_KEY?' and can ping you when your next card is ready':''}.
+    <br><button class="gold" type="button" data-inst="1" style="margin-top:8px">${installEvt?'Install the game':'Show me how'}</button></div>`;
+}
+function bindInstall(){ document.querySelectorAll("[data-inst]").forEach(b=>b.onclick=showInstall); }
+async function showInstall(){
+  if(installEvt){ try{ installEvt.prompt(); const r=await installEvt.userChoice; if(r&&r.outcome==="accepted"){installEvt=null;return;} }catch(e){} }
+  const p=installPlan(); if(!p) return;
+  dialog(`<h2>Add it to your Home Screen</h2>
+    <ol class="isteps">${p.steps.map(t=>`<li>${t}</li>`).join('')}</ol>
+    <div class="btns"><button class="gold" id="no" type="button">Got it</button></div>`,()=>{$("no").onclick=close;},true);
+  if(p.where!=="none"){ const a=document.createElement("div"); a.className="iarrow "+p.where+(IPAD||IOS_CHROME||(ANDROID&&!SAMSUNG)?" right":" right"); a.innerHTML=`<svg viewBox="0 0 60 90"><path d="M30 5v70M10 55l20 25 20-25" fill="none" stroke="#f3c547" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>`; $("conf").appendChild(a); }
 }
 
 /* Tell everyone else (by notification) about a Ho, a present, a sing-along or a shared sticker. */
