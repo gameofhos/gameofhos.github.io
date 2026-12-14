@@ -43,6 +43,8 @@ window.ABROAD = {
     {t: "Christmas dinner out", cat: "Our Day"},
     {t: "Toast to the family back home", cat: "Our Day"},
     {t: "Jet lag nap", cat: "Our Day"},
+    {t: "Stay up for the Broncos game", cat: "Our Day"},
+    {t: "Broncos touchdown after midnight", cat: "Our Day"},
     // Calling home (send-later moments across the 7 hours)
     {t: "Video call with home", cat: "Calling Home"},
     {t: "Someone back home is still in pajamas", cat: "Calling Home"},
@@ -78,13 +80,25 @@ window.ABROAD = {
     ["Fondue fo sho", "{n} is dipping into the fondue", "Cheese, wine and {h}. Jealous?"],
     ["My Ho's have passports", "{n}'s Ho's are international", "{h} in Switzerland and counting. 🇨🇭"],
     ["Swiss precision", "{n} is marking squares with Swiss precision", "{h} and right on time."],
-    ["Check your texts", "{n} sent you something", "A little something from Switzerland is waiting in the group text. 📸"]
+    ["Check your texts", "{n} sent you something", "A little something from Switzerland is waiting in the group text. 📸"],
+    ["Broncos Country, let's ride!", "{n} says Broncos Country, let's ride!", "From Switzerland with love. {h} and riding high. 🐴"],
+    ["Up past midnight for the Broncos", "{n} is up past midnight for the Broncos", "Kickoff was 10:30 PM here. Worth it. 🏈"]
   ],
   tauntsHome: [
     ["Go to bed, Switzerland", "{n} says go to bed, Switzerland", "It's past your bedtime. {n} has {h} and is just getting started."],
     ["Send us a fondue pic", "{n} wants a fondue pic", "Pics or it didn't happen. 🧀"],
     ["America has more Ho's", "{n} says America has more Ho's", "{h} right here. Beat that, Switzerland."],
-    ["Is it tomorrow over there?", "{n} wants to know if it's tomorrow over there", "Asking for Santa."]
+    ["Is it tomorrow over there?", "{n} wants to know if it's tomorrow over there", "Asking for Santa."],
+    ["Stay up, Austin!", "{n} says stay up, Austin!", "Broncos kick off at 10:30 PM Swiss time. Coffee's on you. ☕🏈"],
+    ["Bills Mafia sends its love", "{n} is rooting for Buffalo", "Sorry Austin. Merry Christmas though. 🦬"],
+    ["Hey Austin, how 'bout them Broncos?", "{n} is checking on Austin", "Broncos vs. Bills on Christmas. Talk to us, Austin. 🐴"]
+  ],
+
+  /* Trash talk everyone gets this year (Broncos vs. Bills, Christmas Day, 2:30 PM Mountain on Netflix). */
+  tauntsAll: [
+    ["Broncos fans, how we feeling?", "{n} wants to check on the Broncos fans", "Asking for a friend in Switzerland. 🐴"],
+    ["My Ho's run like a Broncos running back", "{n} is running it up the middle", "{h} and gaining yards. 🏈"],
+    ["Snow at Mile High", "{n} is dreaming of a white Mile High", "Broncos, snow and {h}. Christmas magic. ❄️"]
   ],
 
   /* Extra pep talk lines for players abroad. */

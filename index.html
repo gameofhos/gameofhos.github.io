@@ -935,7 +935,7 @@ function celebrate(ks,nk,startB,from){
 }
 /* ---------- Trash talk: on-demand pings to the group (one every 90 seconds) ---------- */
 /* [button, notification title, notification body]; {n} = name, {h} = "3 Ho's". A random 4 show each time. */
-const tauntList = () => AB?TAUNTS.concat(S&&S.abroad?AB.tauntsAway:AB.tauntsHome):TAUNTS;
+const tauntList = () => AB?TAUNTS.concat(AB.tauntsAll||[],S&&S.abroad?AB.tauntsAway:AB.tauntsHome):TAUNTS;
 const TAUNTS = [
   ["Ho Ho Hold up, I'm winning","{n} says hold up","{n} is winning. {h} and counting."],
   ["Deck the halls, not me","{n} is in a feisty mood","Deck the halls, not {n}. {h} and climbing."],
@@ -1250,7 +1250,7 @@ window.addEventListener("hashchange",()=>{if(location.hash==="#admin")go("admin"
 window.__bingo={get S(){return S},showSticker,advance,layout,ITEMS,get LIST(){return LIST},get online(){return online},get ADMIN(){return ADMIN}};
 start();
 /* ---------- Updates: when a new version is published, reload (progress is saved on the phone and online) ---------- */
-const APP_VERSION = "2026-12-14.12";
+const APP_VERSION = "2026-12-14.13";
 let updating=false;
 async function checkUpdate(){
   if(updating||location.protocol!=="https:") return;
