@@ -67,21 +67,11 @@ function words(e) {
       "Ho-ly harmonies! Check your cards.",
       "Somebody give them a record deal."])};
   }
-  if (e.type === "taunt") {
-    const h = Math.max(0, Math.floor(+e.hos || 0)), hs = `${h} Ho${h === 1 ? "" : "'s"}`;
-    const T = {
-      brag: [`${n} is bragging about their Ho's`, `${n} has ${hs} and wants everyone to know it.`],
-      ask: [`${n} wants to know: how many Ho's you got?`, `${n} has ${hs}. Can you top that?`],
-      weak: [`${n} says your Ho game is weak`, `${hs} and counting. Prove them wrong.`],
-      pro: [`${n} is a professional Ho`, `${hs} on the résumé and taking new clients.`],
-      close: [`Ho-ly crap, ${n} is close!`, "One square away… allegedly. Check your cards."],
-      getem: [`${n} says come get these Ho's`, `${hs} and not sharing.`],
-      bros: [`${n}: Ho's before bros`, `${hs} so far. Priorities.`],
-      eggnog: [`${n} needs a refill`, "Too many Ho's, not enough eggnog."],
-      hodown: [`${n} is calling a Ho-down!`, "Get your cards out and start marking."],
-      deep: [`${n} is rollin' deep`, `Rollin' with ${hs}. Where are yours?`]
-    }[e.t];
-    return T ? {title: T[0], body: T[1]} : null;
+  if (e.type === "taunt") {  // trash talk: the player picked a line or wrote their own
+    let title = String(e.title || `${n} says:`).slice(0, 100);
+    if (!title.includes(n)) title = `${n}: ${title}`;
+    const body = String(e.body || "").slice(0, 140);
+    return body ? {title, body} : null;
   }
   if (e.type === "sticker") return {title: `${n} shared a Ho sticker!`, body: pick([
     "Check the group text. 🎄", "Go see it in the group text!", "Bragging rights: claimed."])};

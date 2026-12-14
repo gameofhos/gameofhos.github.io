@@ -114,6 +114,9 @@ main{max-width:620px;margin:0 auto;padding:14px max(10px,env(safe-area-inset-rig
 .ed .row.ro{cursor:default}
 .box{max-height:calc(100dvh - 32px);overflow:auto}
 .taunts{display:grid;gap:8px;margin:8px 0}
+.tf{display:flex;gap:6px;margin-top:8px}
+.tf input{flex:1;font:600 16px Nunito,sans-serif;padding:10px;border-radius:12px;border:2px solid var(--gold);background:var(--snow);color:var(--cardink);min-height:44px}
+.tf button{padding:8px 14px}
 .taunts button{width:100%;font-size:17px}
 .taunts button:disabled{opacity:.5}
 .ver{text-align:center;color:#cfe3d699;font-size:12px;padding:0 0 calc(14px + env(safe-area-inset-bottom))}
@@ -876,30 +879,52 @@ function celebrate(ks,nk,startB,from){
   }
 }
 /* ---------- Trash talk: on-demand pings to the group (one every 90 seconds) ---------- */
+/* [button, notification title, notification body]; {n} = name, {h} = "3 Ho's". A random 4 show each time. */
 const TAUNTS = [
-  ["brag","Tell everyone about my Ho's"],
-  ["ask","How many Ho's you got?"],
-  ["weak","Your Ho game is weak"],
-  ["pro","I'm a professional Ho"],
-  ["close","Ho-ly crap, I'm close"],
-  ["getem","Come get these Ho's"],
-  ["bros","Ho's before bros"],
-  ["eggnog","Too many Ho's, not enough eggnog"],
-  ["hodown","It's a Ho-down!"],
-  ["deep","Rollin' deep with my Ho's"]
+  ["Tell everyone about my Ho's","{n} is bragging about their Ho's","{n} has {h} and wants everyone to know it."],
+  ["How many Ho's you got?","{n} wants to know how many Ho's you got","{n} has {h}. Can you top that?"],
+  ["Your Ho game is weak","{n} says your Ho game is weak","{h} and counting. Prove them wrong."],
+  ["I'm a professional Ho","{n} is a professional Ho","{h} on the résumé and taking new clients."],
+  ["Ho-ly crap, I'm close","Ho-ly crap, {n} is close!","One square away… allegedly. Check your cards."],
+  ["Come get these Ho's","{n} says come get these Ho's","{h} and not sharing."],
+  ["Ho's before bros","{n}: Ho's before bros","{h} so far. Priorities."],
+  ["Too many Ho's, not enough eggnog","{n} needs a refill","Too many Ho's, not enough eggnog."],
+  ["It's a Ho-down!","{n} is calling a Ho-down!","Get your cards out and start marking."],
+  ["Rollin' deep with my Ho's","{n} is rollin' deep","Rollin' with {h}. Where are yours?"],
+  ["Santa's not the only one who comes once a year","{n} has a confession","Santa's not the only one who comes once a year. 🎅"],
+  ["Sit on my lap and tell me what you want","{n} is playing Santa","Sit on their lap and tell them what you want for Christmas."],
+  ["My balls are bigger than yours","{n} is talking ornaments","{n}'s balls are bigger than yours. Ornaments. Obviously."],
+  ["Mark my squares, baby","{n} is feeling festive","Mark my squares, baby. 😘"],
+  ["Check out my package","{n} wants you to check out their package","It's a present. Get your mind out of the gutter."],
+  ["Jingle my bells","{n} says jingle my bells","All the way. 🔔"],
+  ["Naughty list and proud","{n} made the naughty list","…and isn't sorry about it."],
+  ["Stuff my stocking","{n} wants their stocking stuffed","Santa's busy. Any volunteers?"],
+  ["I'll show you my Ho's if you show me yours","{n} has a proposition","I'll show you my {h} if you show me yours."],
+  ["Hold my eggnog","{n} says hold my eggnog","Watch this."],
+  ["Unwrap me","{n} is ready to be unwrapped","No peeking before Christmas morning. 🎁"],
+  ["Who's your favorite Ho?","{n} wants to know who your favorite Ho is","Choose wisely. {n} is watching."],
+  ["Meet me under the mistletoe","{n} is waiting under the mistletoe","Pucker up. 💋"],
+  ["I came, I saw, I Ho'd","{n} came, saw, and Ho'd","{h} and climbing."],
+  ["Let's get this Ho-down started","{n} is getting this party started","Grab a drink and mark a square."]
 ];
 const TAUNT_WAIT = 90e3;
+const fillT = t => t.replace(/\{n\}/g,S.name).replace(/\{h\}/g,`${S.bingos} Ho${S.bingos===1?'':"'s"}`);
+function pick4(){ const a=TAUNTS.map((_,i)=>i); for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a.slice(0,4); }
 function showTaunts(){
-  const wait=Math.max(0,(S.lastTaunt||0)+TAUNT_WAIT-Date.now());
-  dialog(`<h2>Trash talk</h2><p style="font-size:16px">Sends a notification to everyone in the game, with your name and Ho count.</p>
-    <div class="taunts">${TAUNTS.map(([id,t])=>`<button class="ghost" type="button" data-t="${id}"${wait?' disabled':''}>${esc(t)}</button>`).join('')}</div>
+  const wait=Math.max(0,(S.lastTaunt||0)+TAUNT_WAIT-Date.now()), dis=wait?' disabled':'';
+  dialog(`<h2>Trash talk</h2><p style="font-size:16px">Sends a notification to everyone in the game, with your name on it.</p>
+    <div class="taunts">${pick4().map(i=>`<button class="ghost" type="button" data-t="${i}"${dis}>${esc(TAUNTS[i][0])}</button>`).join('')}</div>
+    <button class="small" id="shuf" type="button">Shuffle 🔀</button>
+    <form id="tf" class="tf"><input id="tw" maxlength="80" autocomplete="off" placeholder="Or write your own (80 characters)"${dis}><button class="gold" type="submit"${dis}>Send</button></form>
     <p id="tmsg" role="status" style="font-size:16px;min-height:1.2em">${wait?`You can talk trash again in ${Math.ceil(wait/1000)} seconds.`:''}</p>
     <button class="small" id="no" type="button">Close</button>`,
-    ()=>{$("no").onclick=close; document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{
-      if(Date.now()-(S.lastTaunt||0)<TAUNT_WAIT) return;
-      S.lastTaunt=Date.now(); save(); tell("taunt",{t:b.dataset.t,hos:S.bingos});
-      document.querySelectorAll("[data-t]").forEach(x=>x.disabled=true); $("tmsg").textContent="Sent! 🎄";
-    });});
+    ()=>{$("no").onclick=close; $("shuf").onclick=showTaunts;
+      const send=(title,body)=>{ if(Date.now()-(S.lastTaunt||0)<TAUNT_WAIT) return;
+        S.lastTaunt=Date.now(); save(); tell("taunt",{title:title.slice(0,100),body:body.slice(0,140),hos:S.bingos});
+        document.querySelectorAll(".box button[data-t], #tf button, #tw").forEach(x=>x.disabled=true); $("tmsg").textContent="Sent! 🎄"; };
+      document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{const t=TAUNTS[+b.dataset.t];send(fillT(t[1]),fillT(t[2]));});
+      $("tf").onsubmit=e=>{e.preventDefault();const t=$("tw").value.trim().replace(/\s+/g," ");if(!t){$("tw").focus();return;}send(`${S.name} says:`,t);};
+    });
 }
 
 /* Sends the "X got a Ho!" ping to everyone else in the game. */
@@ -1021,7 +1046,7 @@ window.addEventListener("hashchange",()=>{if(location.hash==="#admin")go("admin"
 window.__bingo={get S(){return S},showSticker,advance,layout,ITEMS,get LIST(){return LIST},get online(){return online},get ADMIN(){return ADMIN}};
 start();
 /* ---------- Updates: when a new version is published, reload (progress is saved on the phone and online) ---------- */
-const APP_VERSION = "2026-12-14.4";
+const APP_VERSION = "2026-12-14.5";
 let updating=false;
 async function checkUpdate(){
   if(updating||location.protocol!=="https:") return;
