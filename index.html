@@ -114,6 +114,8 @@ main{max-width:620px;margin:0 auto;padding:14px max(10px,env(safe-area-inset-rig
 .ed .row.ro{cursor:default}
 .box{max-height:calc(100dvh - 32px);overflow:auto}
 .btnlink{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;border-radius:14px;min-height:44px;padding:10px 18px;font-weight:800;flex:1 1 100px}
+.gcrow{display:flex;gap:8px;align-items:stretch}.gcrow input{flex:1;min-width:0}.gcrow button{flex:0 0 auto;padding:8px 12px}
+.jland h2{text-align:center;margin:4px 0 12px}.jbox{background:#0003;border-radius:16px;padding:14px;margin:12px 0;text-align:center}.jbox h3{margin:0 0 6px}.jbox p{margin:6px 0}.jbox button{width:100%;margin-top:8px}
 .ipre{text-align:left;margin:4px 0 10px}.ipre summary{cursor:pointer;font-weight:700}
 .ipre pre{white-space:pre-wrap;font:600 14px/1.4 Nunito,sans-serif;background:#0004;border-radius:10px;padding:10px;margin:6px 0 0}
 .taunts{display:grid;gap:8px;margin:8px 0}
@@ -384,11 +386,12 @@ function render(){
     const last=store.get(LAST);
     const jq=(location.search.match(/[?&]join=([A-Za-z0-9]{4,8})/)||[])[1];
     const code=(jq||(last&&last.game)||"").toUpperCase();
+    if(jq&&!STANDALONE&&!joinHere) return joinLanding(jq.toUpperCase());
     app.innerHTML=`<form class="start" id="sf">${TREE}
       <label for="nm">Your name</label>
       <input id="nm" autocomplete="given-name" maxlength="30" placeholder="Your name" value="${esc(last?last.name:"")}">
       <label for="gc" style="margin-top:16px">Join a game</label>
-      <input id="gc" class="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Game code" value="${esc(code)}">
+      <div class="gcrow"><input id="gc" class="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Game code" value="${esc(code)}">${navigator.clipboard&&navigator.clipboard.readText?'<button class="ghost" type="button" id="pst">Paste code</button>':''}</div>
       <button class="gold" type="submit">Join game</button>
       <div class="or">or</div>
       <button class="redb" type="button" id="newg">Start a new game</button>
@@ -411,6 +414,8 @@ function render(){
       if(jq) history.replaceState(null,"",location.pathname);
       const last=store.get(LAST),same=last&&norm(last.name)===norm(n)&&last.game===g;begin(n,same?last.gen:0,g,!same);};
     bindInstall();
+    $("gc").addEventListener("input",()=>{const v=$("gc").value;if(v.length>6){const c=pickCode(v);$("gc").value=c||v.slice(0,6).toUpperCase();}});
+    if($("pst"))$("pst").onclick=async()=>{try{const c=pickCode(await navigator.clipboard.readText());if(c){$("gc").value=c;$("smsg").textContent="";}else $("smsg").textContent="No game code found in what you copied. Type it in instead.";}catch(e){$("smsg").textContent="Couldn't paste. Press and hold the box and tap Paste, or type the code.";}};
     $("newg").onclick=async()=>{const n=nameOk();if(!n)return;
       $("smsg").textContent="Starting a game…";
       const g=await createGame(n); if(!g){$("smsg").textContent="Couldn't start a game. Check your internet and try again.";return;}
@@ -671,7 +676,7 @@ function inviteText(){
 • iPhone Chrome: Share (top left) > View More > Add to Home Screen
 • Android: ⋮ (top right) > Add to Home screen
 Or tap "Show me how" in the game.
-3. Open it from the new icon, type your name and the code ${c}`;
+3. Open it from the new icon, type your name, and enter the code ${c} (or copy the code and tap Paste code)`;
 }
 let inviteFile=null;
 fetch("icons/add-to-home-screen.png").then(r=>r.ok?r.blob():null).then(b=>{if(b)inviteFile=new File([b],"add-to-home-screen.png",{type:"image/png"});}).catch(()=>{});
@@ -1057,16 +1062,41 @@ function tickNow(){
 setInterval(tickNow,30000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)tickNow();});
 
+/* ---------- Join links: ?join=CODE ---------- */
+let joinHere=false;
+function pickCode(t){ t=String(t||"").toUpperCase();
+  const m=t.match(/JOIN=([A-Z0-9]{4,8})/)||t.match(/CODE:?\s+([A-Z0-9]{4,8})\b/)||t.trim().match(/^([A-Z0-9]{4,8})$/);
+  return m?m[1]:""; }
+function joinLanding(c){
+  $("who").textContent="";
+  $("app").innerHTML=`<div class="start jland">${TREE}
+    <h2>You're invited to The Game of Ho's!</h2>
+    <div class="jbox"><h3>Already have the app?</h3>
+      <p>Your game code is</p><div class="bigcode">${esc(c)}</div>
+      <button class="gold" type="button" id="jcpy">Copy code</button>
+      <p class="msg" id="jmsg" role="status"></p>
+      <p>Then open <b>The Game of Ho's</b> from your Home Screen, tap <b>Paste code</b> and join.</p></div>
+    <div class="jbox"><h3>Don't have it yet?</h3>
+      <button class="gold" type="button" id="jhow">Show me how to add it</button>
+      <p style="font-size:16px">Copy the code first, then add the app and paste the code in when it opens.</p>
+      <button class="ghost" type="button" id="jweb">Just play in the browser</button></div></div>`;
+  $("jcpy").onclick=()=>navigator.clipboard.writeText(c).then(()=>$("jmsg").textContent="Copied!",()=>$("jmsg").textContent="Couldn't copy. Remember the code: "+c);
+  $("jhow").onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(c).catch(()=>{});showInstall();};
+  $("jweb").onclick=()=>{joinHere=true;render();};
+}
 function start(){
   initOnline();
   const last=store.get(LAST);
+  const jq=((location.search.match(/[?&]join=([A-Za-z0-9]{4,8})/)||[])[1]||"").toUpperCase();
+  if(jq&&last&&last.game===jq){ history.replaceState(null,"",location.pathname); begin(last.name,last.gen||0,last.game,true); return; }
+  if(jq) return render();
   if(last&&last.name&&last.game) begin(last.name,last.gen||0,last.game,true); else render();
 }
 window.addEventListener("hashchange",()=>{if(location.hash==="#admin")go("admin");});
 window.__bingo={get S(){return S},showSticker,advance,layout,ITEMS,get LIST(){return LIST},get online(){return online},get ADMIN(){return ADMIN}};
 start();
 /* ---------- Updates: when a new version is published, reload (progress is saved on the phone and online) ---------- */
-const APP_VERSION = "2026-12-14.6";
+const APP_VERSION = "2026-12-14.7";
 let updating=false;
 async function checkUpdate(){
   if(updating||location.protocol!=="https:") return;
