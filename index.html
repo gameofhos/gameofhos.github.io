@@ -425,7 +425,7 @@ function render(){
   if(c){
 
     card+=`<div class="tabs" role="tablist">${op.map(o=>`<button class="tab" role="tab" data-k="${o.k}" aria-selected="${o.k===view}">Card ${o.k}<small>${o.m.reduce((a,b)=>a+b,0)-1} marked</small></button>`).join('')}</div>
-    ${c.done?`<div class="past"><span>Looking back at card ${c.k}</span>${c.done==='bingo'?'<button class="gold" id="pstk" type="button">Share this Ho</button>':''}<button class="redb" id="back" type="button">Back to my cards</button></div>`:''}
+    ${c.done?`<div class="past"><span>Looking back at card ${c.k}</span><button class="redb" id="back" type="button">Back to my cards</button></div>`:''}
     <section class="card" id="crd" aria-label="Card ${c.k}">
       <div class="cardtop">Card ${c.k}<span>${c.done?`${c.done==='bingo'?'Ho!':'Retired'} at ${esc(dayClock(c.doneAt))}`:`Opened ${esc(dayClock(c.at))}`}</span></div>
       <div class="grid">${c.items.map((it,i)=>{
@@ -443,6 +443,7 @@ function render(){
       <div class="stat"><b>${toGo}</b><span>to Ho Ho Ho</span></div>
     </div>
     ${gbar}${overBox}
+    ${!over&&S.toShare&&$("ov").hidden?`<div class="next inst"><b>Share your ${S.toShare.type==="present"?"Ho Ho Ho":S.toShare.n===2?"Ho Ho":"Ho"} with the group?</b><br><button class="gold" id="shnow" type="button" style="margin-top:8px">Share my Ho</button> <button class="ghost" id="shno" type="button" style="margin-top:8px">No thanks</button></div>`:''}
     ${over?'':`<div class="next">${nextTxt}</div>`}
     ${over?'':pushBanner()}
     ${card}
@@ -454,9 +455,10 @@ function render(){
   app.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{view=+b.dataset.k;render();});
   app.querySelectorAll(".chip[data-p]").forEach(b=>b.onclick=()=>{view=+b.dataset.p;render();scrollTo({top:$("crd").offsetTop-90,behavior:"smooth"});});
   if($("back"))$("back").onclick=()=>{view=null;pickView();render();};
-  if($("pstk"))$("pstk").onclick=()=>showSticker(c.k);
   app.querySelectorAll(".sq[data-i]").forEach(b=>b.onclick=()=>tap(+b.dataset.i));
   if($("pushon"))$("pushon").onclick=turnOnPush;
+  if($("shnow"))$("shnow").onclick=shareHo;
+  if($("shno"))$("shno").onclick=()=>{delete S.toShare;save();render();};
   bindInstall();
   if($("inv"))$("inv").onclick=()=>showInvite(false);
   if($("again"))$("again").onclick=()=>{S=null;view=null;store.put(LAST,JSON.stringify({name:store.get(LAST).name,gen:0,game:""}));listenGame(null);render();};
@@ -843,31 +845,32 @@ function mark(c,i){
   const startB=S.bingos; let nk=null;
   wins.forEach(o=>{o.done="bingo";o.doneAt=now;S.bingos++;o.ho=S.bingos;const k=unlock(S,now,"bingo");if(nk==null)nk=k;});
   view=nk; undo=before; pickView(); save(); render();
-  const r=S.bingos%PER_PRESENT; tell(Math.floor(S.bingos/PER_PRESENT)>Math.floor(startB/PER_PRESENT)?"present":"ho",{n:r});
+  const r=S.bingos%PER_PRESENT; S.toShare={type:Math.floor(S.bingos/PER_PRESENT)>Math.floor(startB/PER_PRESENT)?"present":"ho",n:r}; save();
   celebrate(wins.map(o=>o.k),nk,startB,c.k);
 }
 function celebrate(ks,nk,startB,from){
-  const undoBtn = `<button class="ghost" id="stk" type="button" style="margin-top:10px;width:100%">${esc(pun("share"))}</button><button class="small" id="und" type="button">Oops, undo that last square</button>`;
-  const stk = () => { if($("stk")) $("stk").onclick=()=>showSticker(ks[ks.length-1]); };
   const other = ks.filter(k=>k!==from), list = a => a.length===1?`card ${a[0]}`:`cards ${a.slice(0,-1).join(", ")} and ${a[a.length-1]}`;
   const names = (ks.includes(from)?`Card ${from} is done.`:'') + (other.length?` That square also finished ${list(other)}${ks.includes(from)?'':`, which you weren't looking at`}.`:'');
   const present = Math.floor(S.bingos/PER_PRESENT) > Math.floor(startB/PER_PRESENT);
   const n = S.bingos % PER_PRESENT;
   const extra = ks.length>1?` That's ${ks.length} Ho's at once!`:'';
+  const what = present ? "Ho Ho Ho" : n===1 ? "Ho" : "Ho Ho";
+  const go = nk?` and start card ${nk}`:'';
+  const btns = `<div class="btns"><button class="gold" id="ok" type="button">Share my ${what}${go}</button></div>
+    <button class="small" id="quiet" type="button">${nk?`Start card ${nk} without sharing`:'Keep it to myself'}</button><button class="small" id="und" type="button">Oops, undo that last square</button>`;
+  const bind = () => { $("ok").onclick=()=>{shareHo();close();}; $("quiet").onclick=()=>{delete S.toShare;save();close();render();}; $("und").onclick=doUndo; };
   if(present){
     const more = n ? ` Then yell “${n===1?'Ho!':'Ho Ho!'}” for the next one.` : '';
-    dialog(`${GIFT}<h2>Ho Ho Ho!</h2><p>${names}${extra} Go open a present from under the tree!${more}</p><p style="color:var(--gold)">${esc(pun("cheer"))}</p>
-      <div class="btns"><button class="gold" id="ok" type="button">${nk?`On to card ${nk}`:'Yay!'}</button></div>${undoBtn}`,
-      ()=>{$("ok").onclick=close;$("und").onclick=doUndo;stk();}, true);
+    dialog(`${GIFT}<h2>Ho Ho Ho!</h2><p>${names}${extra} Go open a present from under the tree!${more}</p><p style="color:var(--gold)">${esc(pun("cheer"))}</p>${btns}`, bind, true);
     confetti(120);
   } else {
     const call = n===1 ? "Ho!" : "Ho Ho!";
-    dialog(`<h2>${call}</h2><p>${names}${extra} Yell “${call}” out loud!</p><p style="color:var(--gold)">${esc(pun("cheer"))}</p>
-      <div class="btns"><button class="gold" id="ok" type="button">${nk?`Play card ${nk}`:'OK'}</button></div>${undoBtn}`,
-      ()=>{$("ok").onclick=close;$("und").onclick=doUndo;stk();});
+    dialog(`<h2>${call}</h2><p>${names}${extra} Yell “${call}” out loud!</p><p style="color:var(--gold)">${esc(pun("cheer"))}</p>${btns}`, bind);
     confetti(40);
   }
 }
+/* Sends the "X got a Ho!" ping to everyone else in the game. */
+function shareHo(){ if(!S||!S.toShare) return; const t=S.toShare; delete S.toShare; save(); tell(t.type,{n:t.n}); render(); }
 /* ---------- Ho puns (family-friendly), picked at random ---------- */
 const PUNS = {
   share: ["Share my Ho","Tell everyone about my Ho's","Show off my Ho","Brag about my Ho's","Send my Ho to the group","Spread my Ho-liday cheer"],
@@ -985,7 +988,7 @@ window.addEventListener("hashchange",()=>{if(location.hash==="#admin")go("admin"
 window.__bingo={get S(){return S},showSticker,advance,layout,ITEMS,get LIST(){return LIST},get online(){return online},get ADMIN(){return ADMIN}};
 start();
 /* ---------- Updates: when a new version is published, reload (progress is saved on the phone and online) ---------- */
-const APP_VERSION = "2026-12-14.2";
+const APP_VERSION = "2026-12-14.3";
 let updating=false;
 async function checkUpdate(){
   if(updating||location.protocol!=="https:") return;
