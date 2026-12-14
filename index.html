@@ -115,6 +115,10 @@ main{max-width:620px;margin:0 auto;padding:14px max(10px,env(safe-area-inset-rig
 .box{max-height:calc(100dvh - 32px);overflow:auto}
 .btnlink{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;border-radius:14px;min-height:44px;padding:10px 18px;font-weight:800;flex:1 1 100px}
 .abchk{display:flex;gap:10px;align-items:center;justify-content:center;font-weight:700;margin:12px 0 4px}.abchk input{width:22px;height:22px;min-height:0}
+.pgbox{background:#0003;border-radius:16px;padding:14px;margin:12px 0}.pgbox h3{margin:0 0 4px;color:var(--gold)}.pgsub{font-size:15px;color:var(--muted);margin:0 0 8px}
+.tq{font-weight:800;font-size:18px;margin:6px 0 10px}.topts{display:grid;gap:8px}.tres{font-weight:800}.tres.ok{color:#7be39b}.tres.no{color:#ff9a9a}
+.chal{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid #ffffff1a}.chal button{flex:0 0 auto}
+.sq.fr::after{content:"⭐";font-size:13px}.sq.pick{outline:3px dashed var(--gold);outline-offset:-3px}
 .pep{text-align:center;color:var(--gold);font-weight:800;font-style:italic;font-size:18px;margin:10px 4px 4px}
 .gcrow{display:flex;gap:8px;align-items:stretch}.gcrow input{flex:1;min-width:0}.gcrow button{flex:0 0 auto;padding:8px 12px}
 .jland h2{text-align:center;margin:4px 0 12px}.jbox{background:#0003;border-radius:16px;padding:14px;margin:12px 0;text-align:center}.jbox h3{margin:0 0 6px}.jbox p{margin:6px 0}.jbox button{width:100%;margin-top:8px}
@@ -184,6 +188,7 @@ main{max-width:620px;margin:0 auto;padding:14px max(10px,env(safe-area-inset-rig
 <script src="vendor/firebase-messaging-compat.js"></script>
 <script src="config.js"></script>
 <script src="abroad.js"></script>
+<script src="pregame.js"></script>
 <script>
 {
 /* ---------- Item list (edit here; mirrors the "full item list" doc) ----------
@@ -369,13 +374,13 @@ async function begin(name,gen,game,tryRemote){
   let s=store.get(skey(game,name,gen));
   if(!(s&&s.v===1)&&tryRemote){ $("app").innerHTML='<p class="empty">Looking for your game…</p>'; s=await remoteState(name,game); }
   if(!(s&&s.v===1)) s=fresh2(name,gen,game);
-  S=s; S.game=game; if(AB&&START_ABROAD!=null){if(START_ABROAD)S.abroad=1;else delete S.abroad;} START_ABROAD=null; listenGame(game); advance(S); pickView(); save(); render(); applyBonus(); registerPush();
+  gameWait=Date.now(); S=s; S.game=game; if(AB&&START_ABROAD!=null){if(START_ABROAD)S.abroad=1;else delete S.abroad;} START_ABROAD=null; listenGame(game); advance(S); pickView(); save(); render(); applyBonus(); registerPush();
 }
 function fresh2(name,gen,game){
   const now=Date.now();
   const s={v:1,name,gen,game,start:now,readyAt:floorHour(now)+HOUR,next:1,bingos:0,seen:0,cards:[]};
   if(AB&&START_ABROAD) s.abroad=1;
-  unlock(s,now,"start"); return s;
+  return s;  /* the first card is dealt by ensureCards, once we know the game isn't in its pregame */
 }
 function pickView(){
   const op=open(S).sort((a,b)=>a.at-b.at);
@@ -433,6 +438,9 @@ function render(){
       await begin(n,0,g,false); showInvite(true);};
     return;
   }
+  const pst=ensureCards();
+  if(pst==="wait"){ $("who").textContent=S.name+"'s cards"; app.innerHTML='<p class="empty">Loading your game…</p>'; return; }
+  if(pst==="pre") return renderPre();
   const now=nowT(), op=open(S).sort((a,b)=>a.at-b.at), c=S.cards.find(x=>x.k===view), wl=c&&c.done?(won(c.m)||[]):[];
   const done=S.cards.filter(x=>x.done).sort((a,b)=>a.k-b.k);
   const retired=done.filter(x=>x.done==="retired").length;
@@ -457,7 +465,7 @@ function render(){
       <div class="grid">${c.items.map((it,i)=>{
         if(!it) return `<div class="sq free">${STAR}FREE</div>`;
         const txt=it.q?`“${it.t}”`:it.t;
-        return `<button class="sq${it.s?' sing':''}${c.m[i]?' on':''}${wl.includes(i)?' win':''}" data-i="${i}" aria-pressed="${!!c.m[i]}"${c.done||over?' disabled':''}><span>${it.s?'<span class="n">♪ </span>':''}${esc(txt)}</span></button>`;
+        return `<button class="sq${it.s?' sing':''}${c.m[i]?' on':''}${c.m[i]&&(c.fm||[]).includes(i)?' fr':''}${freeMode&&!c.m[i]&&!c.done?' pick':''}${wl.includes(i)?' win':''}" data-i="${i}" aria-pressed="${!!c.m[i]}"${c.done||over?' disabled':''}><span>${it.s?'<span class="n">♪ </span>':''}${esc(txt)}</span></button>`;
       }).join('')}</div>
     </section>
     ${rdy&&full&&!c.done?`<div class="tools"><button class="redb" id="swp" type="button">Swap out card ${c.k} for a new card</button></div>`:''}`;
@@ -471,6 +479,7 @@ function render(){
     ${gbar}${overBox}
     ${!over&&S.toShare&&$("ov").hidden?`<div class="next inst"><b>Share your ${S.toShare.type==="present"?"Ho Ho Ho":S.toShare.n===2?"Ho Ho":"Ho"} with the group?</b><br><button class="gold" id="shnow" type="button" style="margin-top:8px">Share my Ho</button> <button class="ghost" id="shno" type="button" style="margin-top:8px">No thanks</button></div>`:''}
     ${over?'':`<div class="next">${nextTxt}</div>`}
+    ${!over&&freeLeft()?`<div class="next inst freebar">${freeMode?`<b>Tap any open square</b> to mark it for free.<br><button class="ghost" id="cxf" type="button" style="margin-top:8px">Cancel</button>`:`⭐ You have <b>${freeLeft()} free square${freeLeft()===1?'':'s'}</b> from the pregame.<br><button class="gold" id="usef" type="button" style="margin-top:8px">Use a free square</button>`}</div>`:''}
     ${over?'':pushBanner()}
     ${over?'':pepLine(op,now)}
     ${card}
@@ -492,6 +501,7 @@ function render(){
   bindInstall();
   if($("inv"))$("inv").onclick=()=>showInvite(false);
   if($("again"))$("again").onclick=()=>{S=null;view=null;store.put(LAST,JSON.stringify({name:store.get(LAST).name,gen:0,game:""}));listenGame(null);render();};
+  if($("usef"))$("usef").onclick=()=>{freeMode=true;render();}; if($("cxf"))$("cxf").onclick=()=>{freeMode=false;render();};
   if($("opn"))$("opn").onclick=openHourly; if($("swp"))$("swp").onclick=()=>askSwap(c.k); if($("skip"))$("skip").onclick=()=>{S.skew=(S.skew||0)+HOUR;save();tickNow();}; $("swap").onclick=()=>{S=null;view=null;listenGame(null);render();};
   if($("abt"))$("abt").onclick=()=>dialog(`<h2>${AB.flag} Playing from ${esc(AB.place)}</h2><p>${S.abroad?`Your new cards have ${esc(AB.place)} squares instead of US TV and football. Turn this off to go back to the home squares.`:`Turn this on if you're in ${esc(AB.place)}. Your new cards will swap US TV and football for squares about your day there, and everyone's pings will say where you are.`}</p><p style="font-size:16px">Cards you already have stay the same.</p>
     <div class="btns"><button class="gold" id="yes" type="button">${S.abroad?"Turn it off":"Turn it on"}</button><button class="ghost" id="no" type="button">Cancel</button></div>`,()=>{$("no").onclick=close;$("yes").onclick=()=>{if(S.abroad)delete S.abroad;else S.abroad=1;save();close();render();};});
@@ -569,10 +579,10 @@ async function addItem(e){
 }
 function renderBoard(){
   const me=S?pid(S.name):null;
-  const rows=BOARD.slice().sort((a,b)=>(b.hos||0)-(a.hos||0)||(a.at||0)-(b.at||0)||a.name.localeCompare(b.name));
+  const rows=BOARD.slice().sort((a,b)=>(PRE()?(b.free||0)-(a.free||0):0)||(b.hos||0)-(a.hos||0)||(a.at||0)-(b.at||0)||a.name.localeCompare(b.name));
   $("app").innerHTML=`<div class="ed"><h2>Leaderboard</h2>${S&&S.game?`<p>Game <b>${esc(S.game)}</b></p>`:''}
     ${!S||!S.game?`<p>Join a game to see its leaderboard.</p>`:!online?`<p class="warn">The leaderboard needs an internet connection.</p>`:!rows.length?`<p>Nobody has played yet. Be the first Ho!</p>`:
-    `<ol class="board">${rows.map((r,i)=>`<li${r.id===me?' class="me"':''}><span class="rk">${i+1}</span><span class="nm">${esc(r.name)}${r.flag?" "+esc(r.flag):""}</span><span class="sc"><b>${r.hos||0}</b> Ho${r.hos===1?'':"'s"}${r.presents?` · ${r.presents} 🎁`:''}</span></li>`).join('')}</ol>`}
+    `<ol class="board">${rows.map((r,i)=>`<li${r.id===me?' class="me"':''}><span class="rk">${i+1}</span><span class="nm">${esc(r.name)}${r.flag?" "+esc(r.flag):""}</span><span class="sc">${PRE()?`<b>${r.free||0}</b> ⭐ free`:`<b>${r.hos||0}</b> Ho${r.hos===1?'':"'s"}`}${!PRE()&&r.presents?` · ${r.presents} 🎁`:''}</span></li>`).join('')}</ol>`}
     </div>`;
 }
 function renderAdmin(){
@@ -582,6 +592,7 @@ function renderAdmin(){
   else {
     if(boss&&inGame){
       body+=`<h3>Game ${esc(S.game)}${ENDED()?' (ended)':''}</h3>`;
+      if(PRE()) body+=`<p><b>Pregame is on.</b> Everyone is earning free squares. The cards start when you kick off the game.</p><button class="gold" id="akick" type="button">Kick off the game!</button>`;
       if(!ENDED()) body+=`<button class="ghost" id="ainv" type="button">Invite players</button>
         <form id="bf"><label for="bn">Note with the bonus card (optional)<input type="text" id="bn" maxlength="80" placeholder="Merry Christmas!"></label>
         <button class="gold" type="submit">Send everyone a bonus card</button><div class="msg" id="bmsg" role="status"></div></form>
@@ -605,6 +616,7 @@ function renderAdmin(){
   }
   $("app").innerHTML=`<div class="ed"><h2>${ADMIN?'Admin':host?'Host':'Host or admin'}</h2>${body}</div>`;
   if($("ainv")) $("ainv").onclick=()=>showInvite(false);
+  if($("akick")) $("akick").onclick=kickOff;
   if($("endg")) $("endg").onclick=()=>dialog(`<h2>End the game?</h2><p>Everyone's cards lock and the final standings show. This can't be undone.</p>
     <div class="btns"><button class="gold" id="yes" type="button">End the game</button><button class="ghost" id="no" type="button">Keep playing</button></div>`,
     ()=>{$("no").onclick=close;$("yes").onclick=()=>{close();gdoc().update({endedAt:Date.now(),endedBy:S.name}).catch(()=>alertMsg("That didn't work. Try again."));};});
@@ -654,7 +666,7 @@ function listenGame(code,force){
   if(!code||!online) return;
   const g=DB.collection("games").doc(code);
   unsubG.push(g.onSnapshot(d=>{const was=ENDED();GAMEDOC=d.exists?d.data():null;if(ISHOST()&&HOSTPIN==null)loadPin();if(ENDED()!==was)close();refresh();},()=>{}));
-  unsubG.push(g.collection("players").onSnapshot(q=>{BOARD=q.docs.map(d=>{const x=d.data();return {id:d.id,name:x.name||d.id,flag:x.flag||"",hos:x.hos||0,presents:x.presents||0,at:x.hoAt||0};});refresh();},()=>{}));
+  unsubG.push(g.collection("players").onSnapshot(q=>{BOARD=q.docs.map(d=>{const x=d.data();return {id:d.id,name:x.name||d.id,flag:x.flag||"",free:x.free||0,hos:x.hos||0,presents:x.presents||0,at:x.hoAt||0};});refresh();},()=>{}));
   unsubG.push(g.collection("bonus").onSnapshot(q=>{BONUS=q.docs.filter(d=>!d.metadata.hasPendingWrites).map(d=>Object.assign({id:d.id},d.data())).filter(d=>typeof d.at==="number");applyBonus();refresh();},()=>{}));
   g.collection("hosts").doc(ME.uid).get().then(d=>{if(d.exists){HOSTOK=true;loadPin();refresh();}}).catch(()=>{});
 }
@@ -673,7 +685,8 @@ async function createGame(hostName){
   for(let t=0;t<6;t++){
     const code=Array.from({length:5},()=>A[Math.floor(Math.random()*A.length)]).join("");
     try{
-      await DB.doc("games/"+code).set({hostUid:ME.uid,hostName,createdAt:Date.now(),endedAt:null});
+      const gd={hostUid:ME.uid,hostName,createdAt:Date.now(),endedAt:null};
+      await DB.doc("games/"+code).set(Object.assign({pre:true},gd)).catch(()=>DB.doc("games/"+code).set(gd));  /* no pregame until the new rules are published */
       const pin=String(Math.floor(100000+Math.random()*900000));
       await DB.doc("games/"+code+"/private/host").set({pin}).catch(()=>{});
       return code;
@@ -713,7 +726,7 @@ function showInvite(isNew){
       $("icpy").onclick=()=>navigator.clipboard.writeText(msg).then(()=>$("imsg").textContent="Copied! Paste it into the group text.",()=>$("imsg").textContent=`The code is ${S.game}.`);});
 }
 function standings(n){
-  const rows=BOARD.slice().sort((a,b)=>(b.hos||0)-(a.hos||0)||(a.at||0)-(b.at||0)||a.name.localeCompare(b.name)).slice(0,n);
+  const rows=BOARD.slice().sort((a,b)=>(PRE()?(b.free||0)-(a.free||0):0)||(b.hos||0)-(a.hos||0)||(a.at||0)-(b.at||0)||a.name.localeCompare(b.name)).slice(0,n);
   if(!rows.length) return '';
   return `<ol class="board">${rows.map((r,i)=>`<li><span class="rk">${i+1}</span><span class="nm">${esc(r.name)}${r.flag?" "+esc(r.flag):""}</span><span class="sc"><b>${r.hos||0}</b> Ho${r.hos===1?'':"'s"}</span></li>`).join('')}</ol>`;
 }
@@ -847,7 +860,7 @@ function backup(){
   clearTimeout(pushT);
   pushT=setTimeout(()=>{ const s=S; if(!s) return;
     const last=s.cards.filter(c=>c.done==="bingo").reduce((a,c)=>Math.max(a,c.doneAt||0),0);
-    DB.doc("games/"+s.game+"/players/"+pid(s.name)).set({name:s.name,gen:s.gen,hos:s.bingos,presents:Math.floor(s.bingos/PER_PRESENT),hoAt:last,readyAt:(s.readyAt||0)-(s.skew||0),open:open(s).length,tz:TZ,where:AB&&s.abroad?AB.place:"",flag:AB&&s.abroad?AB.flag:"",state:JSON.stringify(s),updatedAt:Date.now()},{merge:true}).catch(()=>{});
+    DB.doc("games/"+s.game+"/players/"+pid(s.name)).set({name:s.name,gen:s.gen,hos:s.bingos,presents:Math.floor(s.bingos/PER_PRESENT),hoAt:last,readyAt:PRE()?0:(s.readyAt||0)-(s.skew||0),free:s.free||0,open:open(s).length,tz:TZ,where:AB&&s.abroad?AB.place:"",flag:AB&&s.abroad?AB.flag:"",state:JSON.stringify(s),updatedAt:Date.now()},{merge:true}).catch(()=>{});
   },1200);
 }
 async function remoteState(name,game){
@@ -860,7 +873,7 @@ async function remoteState(name,game){
   }catch(e){ return null; }
 }
 function applyBonus(){
-  if(!S||!BONUS.length||ENDED()) return;
+  if(!S||!BONUS.length||ENDED()||PRE()||!S.cards.length) return;
   S.bonus=S.bonus||[];
   const fresh=BONUS.filter(b=>b.at>S.start&&!S.bonus.includes(b.id)).sort((a,b)=>a.at-b.at);
   if(!fresh.length||pool().length<24) return;
@@ -880,15 +893,17 @@ const same = (c,t) => c.items.map((x,i)=>x&&x.t===t?i:-1).filter(i=>i>=0);
 function tap(i){
   const c=S.cards.find(x=>x.k===view); if(!c||c.done||ENDED()) return;
   const it=c.items[i];
-  if(c.m[i]){open(S).forEach(o=>same(o,it.t).forEach(j=>o.m[j]=0));save();render();return;}
+  if(c.m[i]&&(c.fm||[]).includes(i)){c.m[i]=0;c.fm=c.fm.filter(x=>x!==i);S.freeUsed=Math.max(0,(S.freeUsed||0)-1);save();render();return;}
+  if(c.m[i]){open(S).forEach(o=>same(o,it.t).forEach(j=>{if(!(o.fm||[]).includes(j))o.m[j]=0;}));save();render();return;}
+  if(freeMode){ if(!freeLeft()){freeMode=false;render();return;} freeMode=false; c.fm=(c.fm||[]).concat(i); S.freeUsed=(S.freeUsed||0)+1; return mark(c,i,true); }
   if(it.s) dialog(`<div class="song">♪ ${esc(it.t)} ♪</div><h2>Sing it!</h2><p>Sing it out loud to claim this square!</p>
     <div class="btns"><button class="gold" id="yes" type="button">I sang it</button><button class="ghost" id="no" type="button">Not yet</button></div>`,
     ()=>{$("yes").onclick=()=>{close();const song=it.t;mark(c,i);S.sung=S.sung||[];if(!S.sung.includes(song)){S.sung.push(song);save();tell("sing",{song});}};$("no").onclick=close;});
   else mark(c,i);
 }
-function mark(c,i){
+function mark(c,i,only){
   const before=JSON.stringify(S), t=c.items[i].t, now=nowT();
-  const cards=open(S); cards.forEach(o=>same(o,t).forEach(j=>o.m[j]=1));
+  const cards=open(S); if(only) c.m[i]=1; else cards.forEach(o=>same(o,t).forEach(j=>o.m[j]=1));
   const wins=cards.filter(o=>won(o.m)).sort((a,b)=>(a.k===c.k?-1:b.k===c.k?1:a.k-b.k));
   if(!wins.length){save();render();return;}
   const startB=S.bingos; let nk=null;
@@ -1087,6 +1102,91 @@ function tickNow(){
 setInterval(tickNow,30000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)tickNow();});
 
+/* ---------- Pregame (pregame.js): trivia and challenges earn free squares until the host kicks off the game ---------- */
+const PG = window.PREGAME||{freeMax:0,triviaPerFree:3,trivia:[],challenges:[]};
+let gameWait=0, waitT=null, freeMode=false, triv=null, chalPick=null;
+const PRE = () => !!(GAMEDOC&&GAMEDOC.pre===true&&!ENDED());
+const freeLeft = () => S?Math.max(0,(S.free||0)-(S.freeUsed||0)):0;
+function ensureCards(){
+  if(!S||ENDED()) return null;
+  if(S.game&&online&&!GAMEDOC&&Date.now()-gameWait<5000){ if(!waitT) waitT=setTimeout(()=>{waitT=null;if(screen==="game")render();},5100); return "wait"; }
+  if(PRE()) return "pre";
+  const st=(GAMEDOC&&GAMEDOC.startsAt)||0;
+  const stale=st&&S.bingos===0&&S.cards.length&&S.cards.every(c=>c.at<st)&&!(S.dealtAt>=st);
+  if(!S.cards.length||stale){
+    if(pool().length<24) return null;
+    const now=nowT(); S.cards=[]; S.next=1; S.start=Date.now(); S.dealtAt=Date.now(); delete S.toShare;
+    view=unlock(S,now,"start"); S.readyAt=floorHour(now)+HOUR; save();
+  }
+  return null;
+}
+function earnFree(){ if((S.free||0)>=PG.freeMax) return false; S.free=(S.free||0)+1; return true; }
+function nextTrivia(){
+  S.tdone=S.tdone||[]; const left=PG.trivia.map((_,i)=>i).filter(i=>!S.tdone.includes(i));
+  if(!left.length){ triv=null; return; }
+  const i=left[Math.floor(Math.random()*left.length)], q=PG.trivia[i], opts=q.slice(1).map((t,k)=>({t,ok:k===0}));
+  for(let a=opts.length-1;a>0;a--){const b=Math.floor(Math.random()*(a+1));[opts[a],opts[b]]=[opts[b],opts[a]];}
+  triv={i,q:q[0],opts,pick:null};
+}
+function pickChallenges(){
+  S.cdone=S.cdone||[]; const left=PG.challenges.map((_,i)=>i).filter(i=>!S.cdone.includes(i));
+  for(let a=left.length-1;a>0;a--){const b=Math.floor(Math.random()*(a+1));[left[a],left[b]]=[left[b],left[a]];}
+  chalPick=left.slice(0,3);
+}
+function kickOff(){
+  dialog(`<h2>Kick off the game?</h2><p>Everyone's first card opens, free squares are ready to use, and everyone gets a ping.</p>
+    <div class="btns"><button class="gold" id="yes" type="button">Kick it off!</button><button class="ghost" id="no" type="button">Not yet</button></div>`,
+    ()=>{$("no").onclick=close;$("yes").onclick=()=>{close();gdoc().update({pre:false,startsAt:Date.now()}).then(()=>{if(screen!=="game")go("game");confetti(120);}).catch(()=>alertMsg("That didn't work. Try again."));};});
+}
+function renderPre(){
+  const app=$("app"); $("who").textContent=S.name+"'s pregame";
+  if(!triv||S.tdone&&S.tdone.includes(triv.i)&&triv.pick==null) nextTrivia();
+  if(!chalPick||chalPick.some(i=>(S.cdone||[]).includes(i))) pickChallenges();
+  const full=(S.free||0)>=PG.freeMax, right=S.tright||0, toNext=PG.triviaPerFree-right%PG.triviaPerFree;
+  const host=ISHOST()||ADMIN;
+  let tq;
+  if(!triv) tq=`<p>You answered every question! 🎓</p>`;
+  else if(triv.pick==null) tq=`<p class="tq">${esc(triv.q)}</p><div class="topts">${triv.opts.map((o,k)=>`<button class="ghost" type="button" data-a="${k}">${esc(o.t)}</button>`).join('')}</div>`;
+  else { const ok=triv.opts[triv.pick].ok, ans=triv.opts.find(o=>o.ok).t;
+    tq=`<p class="tq">${esc(triv.q)}</p><p class="tres ${ok?'ok':'no'}">${ok?'Correct!':'Nope.'} ${ok?'':`It's “${esc(ans)}”.`}${triv.earned?' You earned a free square! ⭐':''}</p><button class="gold" id="tnext" type="button">Next question</button>`; }
+  app.innerHTML=`
+    <div class="stats">
+      <div class="stat"><b>${S.free||0}</b><span>free squares</span></div>
+      <div class="stat"><b>${right}</b><span>trivia right</span></div>
+      <div class="stat"><b>${(S.cdone||[]).length}</b><span>challenges</span></div>
+    </div>
+    ${S.game?`<div class="gbar">Game <b>${esc(S.game)}</b>${GAMEDOC&&GAMEDOC.hostName?` · hosted by ${esc(GAMEDOC.hostName)}`:''} <button class="ghost" id="inv" type="button">Invite</button></div>`:''}
+    <div class="next"><b>It's the pregame!</b> The cards start when ${esc(GAMEDOC&&GAMEDOC.hostName||"the host")} kicks off the game. Until then, earn free squares to use on any square later: 1 for each challenge, and 1 for every ${PG.triviaPerFree} trivia answers you get right (up to ${PG.freeMax}).${full?'<br><b>You maxed out your free squares!</b> Keep playing for bragging rights.':''}</div>
+    ${host?`<div class="tools"><button class="gold" id="kick" type="button">Kick off the game!</button></div>`:''}
+    ${pushBanner()}
+    <section class="pgbox"><h3>Christmas trivia</h3>${triv&&!full&&triv.pick==null?`<p class="pgsub">${toNext} more right for your next free square</p>`:''}${tq}</section>
+    <section class="pgbox"><h3>Challenges</h3><p class="pgsub">Honor system. Everyone gets a ping when you finish one.</p>
+      ${chalPick.length?chalPick.map(i=>`<div class="chal"><span>${esc(PG.challenges[i])}</span><button class="gold" type="button" data-c="${i}">Done!</button></div>`).join('')+`<button class="small" id="cshuf" type="button">Show me different ones</button>`:'<p>You did every challenge! 🏆</p>'}
+    </section>
+    <div class="tools">
+      ${S.game&&online?'<button class="gold" id="taunt" type="button">Trash talk</button>':''}
+      <button class="ghost" id="swap" type="button">Switch player</button>
+    </div>
+    ${AB?`<div class="tools"><button class="ghost" id="abt" type="button">${S.abroad?`${AB.flag} Playing from ${esc(AB.place)}: on`:`Playing from ${esc(AB.place)}? ${AB.flag}`}</button></div>`:''}`;
+  if($("pushon"))$("pushon").onclick=turnOnPush; bindInstall();
+  if($("kick"))$("kick").onclick=kickOff;
+  if($("inv"))$("inv").onclick=()=>showInvite(false);
+  if($("taunt"))$("taunt").onclick=showTaunts;
+  $("swap").onclick=()=>{S=null;view=null;listenGame(null);render();};
+  if($("abt"))$("abt").onclick=()=>{if(S.abroad)delete S.abroad;else S.abroad=1;save();render();};
+  app.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{
+    const k=+b.dataset.a; triv.pick=k; S.tdone=S.tdone||[]; S.tdone.push(triv.i);
+    if(triv.opts[k].ok){ S.tright=(S.tright||0)+1; if(S.tright%PG.triviaPerFree===0&&earnFree()){triv.earned=1;confetti(40);} }
+    save(); renderPre(); });
+  if($("tnext"))$("tnext").onclick=()=>{nextTrivia();renderPre();};
+  if($("cshuf"))$("cshuf").onclick=()=>{pickChallenges();renderPre();};
+  app.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{ const i=+b.dataset.c;
+    dialog(`<h2>Did you do it?</h2><p>“${esc(PG.challenges[i])}”</p><p style="font-size:16px">Honor system. Everyone gets a ping, so they can heckle you if you're lying.</p>
+      <div class="btns"><button class="gold" id="yes" type="button">I did it!</button><button class="ghost" id="no" type="button">Not yet</button></div>`,
+      ()=>{$("no").onclick=close;$("yes").onclick=()=>{close();S.cdone=S.cdone||[];if(!S.cdone.includes(i))S.cdone.push(i);const got=earnFree();save();
+        tell("taunt",{title:`${S.name} finished a pregame challenge`,body:PG.challenges[i].slice(0,140)});
+        if(got)confetti(40); renderPre(); if(got) setTimeout(()=>alertMsg("You earned a free square! ⭐"),50);};});});
+}
 /* ---------- Pep talk: one line on the game screen that reacts to how you're doing ---------- */
 const PEP={
   one:["You're so close to a Ho.","One square. That's all that stands between you and a Ho.","Easy now. Don't finish too early.","It's right there. You can almost touch it.","Don't choke now. The whole family is watching.","Breathe. In through the nose, out through the Ho's.","Somebody say something on that list. Anything. Please."],
@@ -1150,7 +1250,7 @@ window.addEventListener("hashchange",()=>{if(location.hash==="#admin")go("admin"
 window.__bingo={get S(){return S},showSticker,advance,layout,ITEMS,get LIST(){return LIST},get online(){return online},get ADMIN(){return ADMIN}};
 start();
 /* ---------- Updates: when a new version is published, reload (progress is saved on the phone and online) ---------- */
-const APP_VERSION = "2026-12-14.11";
+const APP_VERSION = "2026-12-14.12";
 let updating=false;
 async function checkUpdate(){
   if(updating||location.protocol!=="https:") return;

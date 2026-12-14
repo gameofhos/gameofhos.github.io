@@ -110,10 +110,17 @@ exports.onBonus = onDocumentCreated("games/{g}/bonus/{id}", async ev => {
   await ev.data.ref.update({notified: true, notifiedAt: now, sent: n});
 });
 
-/* The host ended the game: tell everyone who won. */
+/* The host kicked off the game (after the pregame) or ended it: tell everyone. */
 exports.onGameEnd = onDocumentUpdated("games/{g}", async ev => {
   const before = ev.data.before.data(), after = ev.data.after.data();
-  if (!after || before.endedAt || !after.endedAt) return;
+  if (!after) return;
+  if (before.pre === true && after.pre === false && !after.endedAt) {  // the host kicked off the game after the pregame
+    const db = getFirestore(), now = Date.now();
+    const list = (await gameTokens(db, ev.params.g)).filter(t => !quiet(t.tz, now));
+    await send(db, getMessaging(), list, "The Game of Ho's is on! 🎄", "Your first card is ready, and your free squares are waiting. Go get some Ho's!", "start");
+    return;
+  }
+  if (before.endedAt || !after.endedAt) return;
   const db = getFirestore(), g = ev.params.g;
   const players = (await db.collection(`games/${g}/players`).get()).docs.map(d => d.data())
     .sort((a, b) => (b.hos || 0) - (a.hos || 0) || (a.hoAt || 0) - (b.hoAt || 0));
