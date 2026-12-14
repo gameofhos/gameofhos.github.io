@@ -67,6 +67,22 @@ function words(e) {
       "Ho-ly harmonies! Check your cards.",
       "Somebody give them a record deal."])};
   }
+  if (e.type === "taunt") {
+    const h = Math.max(0, Math.floor(+e.hos || 0)), hs = `${h} Ho${h === 1 ? "" : "'s"}`;
+    const T = {
+      brag: [`${n} is bragging about their Ho's`, `${n} has ${hs} and wants everyone to know it.`],
+      ask: [`${n} wants to know: how many Ho's you got?`, `${n} has ${hs}. Can you top that?`],
+      weak: [`${n} says your Ho game is weak`, `${hs} and counting. Prove them wrong.`],
+      pro: [`${n} is a professional Ho`, `${hs} on the résumé and taking new clients.`],
+      close: [`Ho-ly crap, ${n} is close!`, "One square away… allegedly. Check your cards."],
+      getem: [`${n} says come get these Ho's`, `${hs} and not sharing.`],
+      bros: [`${n}: Ho's before bros`, `${hs} so far. Priorities.`],
+      eggnog: [`${n} needs a refill`, "Too many Ho's, not enough eggnog."],
+      hodown: [`${n} is calling a Ho-down!`, "Get your cards out and start marking."],
+      deep: [`${n} is rollin' deep`, `Rollin' with ${hs}. Where are yours?`]
+    }[e.t];
+    return T ? {title: T[0], body: T[1]} : null;
+  }
   if (e.type === "sticker") return {title: `${n} shared a Ho sticker!`, body: pick([
     "Check the group text. 🎄", "Go see it in the group text!", "Bragging rights: claimed."])};
   return null;
@@ -77,6 +93,12 @@ exports.onEvent = onDocumentCreated("games/{g}/events/{id}", async ev => {
   const e = ev.data && ev.data.data(); if (!e) return;
   const w = words(e); if (!w) return;
   const db = getFirestore(), now = Date.now();
+  if (e.type === "taunt") {  // at most one trash-talk ping per player per minute
+    const pref = db.doc(`games/${ev.params.g}/players/${e.pid}`);
+    const last = ((await pref.get()).data() || {}).lastTaunt || 0;
+    if (now - last < 60e3) return;
+    await pref.set({lastTaunt: now}, {merge: true});
+  }
   const list = (await gameTokens(db, ev.params.g)).filter(t => t.pid !== e.pid && !quiet(t.tz, now));
   const n = await send(db, getMessaging(), list, w.title, w.body, e.type);
   await ev.data.ref.update({sent: n, sentAt: now});

@@ -72,8 +72,8 @@ service cloud.firestore {
       // Things players do that ping everyone else in the game (sent by the Cloud Function).
       match /events/{id} {
         allow create: if signedIn() && running()
-          && request.resource.data.keys().hasOnly(['type', 'name', 'pid', 'at', 'n', 'song'])
-          && request.resource.data.type in ['ho', 'present', 'sing', 'sticker']
+          && request.resource.data.keys().hasOnly(['type', 'name', 'pid', 'at', 'n', 'song', 't', 'hos'])
+          && request.resource.data.type in ['ho', 'present', 'sing', 'sticker', 'taunt']
           && request.resource.data.name is string
           && request.resource.data.name.size() <= 30;
         allow read, update, delete: if false;

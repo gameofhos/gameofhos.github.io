@@ -112,6 +112,10 @@ main{max-width:620px;margin:0 auto;padding:14px max(10px,env(safe-area-inset-rig
 .nav button{flex:1 1 auto;background:var(--bg2);color:var(--snow);border:2px solid #ffffff33;padding:6px 6px;font-size:clamp(13px,3.6vw,15px);white-space:nowrap}
 .nav button[aria-current=true]{background:var(--gold);color:var(--cardink);border-color:var(--gold)}
 .ed .row.ro{cursor:default}
+.box{max-height:calc(100dvh - 32px);overflow:auto}
+.taunts{display:grid;gap:8px;margin:8px 0}
+.taunts button{width:100%;font-size:17px}
+.taunts button:disabled{opacity:.5}
 .ver{text-align:center;color:#cfe3d699;font-size:12px;padding:0 0 calc(14px + env(safe-area-inset-bottom))}
 .upd{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:30;font-size:17px;box-shadow:0 6px 20px #000a}
 .ic{width:1.35em;height:1.35em;vertical-align:-.3em;display:inline-block;color:#4da3ff;background:#fff;border-radius:6px;padding:2px;box-sizing:content-box}
@@ -449,6 +453,7 @@ function render(){
     ${card}
     ${done.length?`<div class="history">Finished cards${retired?` (${retired} retired)`:''}. Tap one to look at it.<div class="chips">${done.map(d=>`<button class="chip${d.done==='bingo'?' win':''}" type="button" data-p="${d.k}" aria-current="${d.k===view}">Card ${d.k}: ${d.done==='bingo'?'Ho!':'retired'}</button>`).join('')}</div></div>`:''}
     <div class="tools">
+      ${S.game&&online&&!over?'<button class="gold" id="taunt" type="button">Trash talk</button>':''}
       <button class="ghost" id="swap" type="button">Switch player</button>
     </div>
     ${TEST||ADMIN?`<div class="tools"><button class="ghost" id="skip" type="button">Admin test: skip ahead 1 hour${S.skew?` (now +${Math.round(S.skew/HOUR)}h)`:''}</button></div>`:''}`;
@@ -458,6 +463,7 @@ function render(){
   app.querySelectorAll(".sq[data-i]").forEach(b=>b.onclick=()=>tap(+b.dataset.i));
   if($("pushon"))$("pushon").onclick=turnOnPush;
   if($("shnow"))$("shnow").onclick=shareHo;
+  if($("taunt"))$("taunt").onclick=showTaunts;
   if($("shno"))$("shno").onclick=()=>{delete S.toShare;save();render();};
   bindInstall();
   if($("inv"))$("inv").onclick=()=>showInvite(false);
@@ -798,7 +804,7 @@ function backup(){
   clearTimeout(pushT);
   pushT=setTimeout(()=>{ const s=S; if(!s) return;
     const last=s.cards.filter(c=>c.done==="bingo").reduce((a,c)=>Math.max(a,c.doneAt||0),0);
-    DB.doc("games/"+s.game+"/players/"+pid(s.name)).set({name:s.name,gen:s.gen,hos:s.bingos,presents:Math.floor(s.bingos/PER_PRESENT),hoAt:last,readyAt:(s.readyAt||0)-(s.skew||0),open:open(s).length,tz:TZ,state:JSON.stringify(s),updatedAt:Date.now()}).catch(()=>{});
+    DB.doc("games/"+s.game+"/players/"+pid(s.name)).set({name:s.name,gen:s.gen,hos:s.bingos,presents:Math.floor(s.bingos/PER_PRESENT),hoAt:last,readyAt:(s.readyAt||0)-(s.skew||0),open:open(s).length,tz:TZ,state:JSON.stringify(s),updatedAt:Date.now()},{merge:true}).catch(()=>{});
   },1200);
 }
 async function remoteState(name,game){
@@ -869,6 +875,33 @@ function celebrate(ks,nk,startB,from){
     confetti(40);
   }
 }
+/* ---------- Trash talk: on-demand pings to the group (one every 90 seconds) ---------- */
+const TAUNTS = [
+  ["brag","Tell everyone about my Ho's"],
+  ["ask","How many Ho's you got?"],
+  ["weak","Your Ho game is weak"],
+  ["pro","I'm a professional Ho"],
+  ["close","Ho-ly crap, I'm close"],
+  ["getem","Come get these Ho's"],
+  ["bros","Ho's before bros"],
+  ["eggnog","Too many Ho's, not enough eggnog"],
+  ["hodown","It's a Ho-down!"],
+  ["deep","Rollin' deep with my Ho's"]
+];
+const TAUNT_WAIT = 90e3;
+function showTaunts(){
+  const wait=Math.max(0,(S.lastTaunt||0)+TAUNT_WAIT-Date.now());
+  dialog(`<h2>Trash talk</h2><p style="font-size:16px">Sends a notification to everyone in the game, with your name and Ho count.</p>
+    <div class="taunts">${TAUNTS.map(([id,t])=>`<button class="ghost" type="button" data-t="${id}"${wait?' disabled':''}>${esc(t)}</button>`).join('')}</div>
+    <p id="tmsg" role="status" style="font-size:16px;min-height:1.2em">${wait?`You can talk trash again in ${Math.ceil(wait/1000)} seconds.`:''}</p>
+    <button class="small" id="no" type="button">Close</button>`,
+    ()=>{$("no").onclick=close; document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{
+      if(Date.now()-(S.lastTaunt||0)<TAUNT_WAIT) return;
+      S.lastTaunt=Date.now(); save(); tell("taunt",{t:b.dataset.t,hos:S.bingos});
+      document.querySelectorAll("[data-t]").forEach(x=>x.disabled=true); $("tmsg").textContent="Sent! 🎄";
+    });});
+}
+
 /* Sends the "X got a Ho!" ping to everyone else in the game. */
 function shareHo(){ if(!S||!S.toShare) return; const t=S.toShare; delete S.toShare; save(); tell(t.type,{n:t.n}); render(); }
 /* ---------- Ho puns (family-friendly), picked at random ---------- */
@@ -988,7 +1021,7 @@ window.addEventListener("hashchange",()=>{if(location.hash==="#admin")go("admin"
 window.__bingo={get S(){return S},showSticker,advance,layout,ITEMS,get LIST(){return LIST},get online(){return online},get ADMIN(){return ADMIN}};
 start();
 /* ---------- Updates: when a new version is published, reload (progress is saved on the phone and online) ---------- */
-const APP_VERSION = "2026-12-14.3";
+const APP_VERSION = "2026-12-14.4";
 let updating=false;
 async function checkUpdate(){
   if(updating||location.protocol!=="https:") return;
