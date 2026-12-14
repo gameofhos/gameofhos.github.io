@@ -143,9 +143,11 @@ async function hourlyGame(db, g, now) {
     const p = d.data(), list = byPid[d.id];
     if (!list || !p.readyAt || p.readyAt > now || p.notifiedReady === p.readyAt) continue;
     if (now - (p.updatedAt || 0) > STALE || quiet(p.tz, now)) continue;
-    const body = (p.open || 0) >= 4 ? "Pick a card to swap out for a fresh one." : pick([
+    const first = !(p.open || 0) && !(p.hos || 0) && p.pre;  // the pregame just ended at 8 AM their time
+    const body = first ? "The cards are open! Your first card is ready, and your free squares are waiting."
+      : (p.open || 0) >= 4 ? "Pick a card to swap out for a fresh one." : pick([
       "Come open it!", "Fresh card, fresh chances. Go get it!", "Your next Ho could be on it."]);
-    await send(db, getMessaging(), list, "Your next card is ready!", body, "hourly");
+    await send(db, getMessaging(), list, first ? "The Game of Ho's is on! 🎄" : "Your next card is ready!", body, "hourly");
     await d.ref.update({notifiedReady: p.readyAt});
   }
 }

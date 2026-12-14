@@ -428,7 +428,7 @@ function render(){
         <li>5 in a row (across, down or diagonal) is a Ho! It unlocks a new card.</li>
         <li>A new card is also ready at the top of each hour, from 8 AM to 10 PM your time. Open it whenever you like. The next one is ready at the top of the hour after you open it.</li>
         <li>Up to ${MAX_OPEN} cards can be open at once. If all ${MAX_OPEN} are open, you pick a card to swap out for the hourly one.</li>
-        <li>♪ squares only count if you sing it out loud!</li>
+        <li>♪ squares only count if you sing it out loud, or you're right there when someone else sings it!</li>
         <li>Yell “Ho!” after your first, “Ho Ho!” after your second. The third is a “Ho Ho Ho!”: go open a present!</li>
       </ul></form>`;
     const nameOk=()=>{const n=$("nm").value.trim();if(!n){$("nm").focus();$("smsg").textContent="Type your name first.";}else START_ABROAD=whereAbroad();return n;};
@@ -474,7 +474,7 @@ function render(){
       <div class="grid">${c.items.map((it,i)=>{
         if(!it) return `<div class="sq free">${STAR}FREE</div>`;
         const txt=it.q?`“${it.t}”`:it.t;
-        return `<button class="sq${it.s?' sing':''}${c.m[i]?' on':''}${c.m[i]&&(c.fm||[]).includes(i)?' fr':''}${freeMode&&!c.m[i]&&!c.done?' pick':''}${wl.includes(i)?' win':''}" data-i="${i}" aria-pressed="${!!c.m[i]}"${c.done||over?' disabled':''}><span>${it.s?'<span class="n">♪ </span>':''}${esc(txt)}</span></button>`;
+        return `<button class="sq${it.s?' sing':''}${c.m[i]?' on':''}${c.m[i]&&(c.fm||[]).includes(i)?' fr':''}${freeMode&&!c.m[i]&&!c.done&&!(c.fm||[]).length?' pick':''}${wl.includes(i)?' win':''}" data-i="${i}" aria-pressed="${!!c.m[i]}"${c.done||over?' disabled':''}><span>${it.s?'<span class="n">♪ </span>':''}${esc(txt)}</span></button>`;
       }).join('')}</div>
     </section>
     ${rdy&&full&&!c.done?`<div class="tools"><button class="redb" id="swp" type="button">Swap out card ${c.k} for a new card</button></div>`:''}`;
@@ -488,7 +488,7 @@ function render(){
     ${gbar}${overBox}
     ${!over&&S.toShare&&$("ov").hidden?`<div class="next inst"><b>Share your ${S.toShare.type==="present"?"Ho Ho Ho":S.toShare.n===2?"Ho Ho":"Ho"} with the group?</b><br><button class="gold" id="shnow" type="button" style="margin-top:8px">Share my Ho</button> <button class="ghost" id="shno" type="button" style="margin-top:8px">No thanks</button></div>`:''}
     ${over?'':`<div class="next">${nextTxt}</div>`}
-    ${!over&&freeLeft()?`<div class="next inst freebar">${freeMode?`<b>Tap any open square</b> to mark it for free.<br><button class="ghost" id="cxf" type="button" style="margin-top:8px">Cancel</button>`:`⭐ You have <b>${freeLeft()} free square${freeLeft()===1?'':'s'}</b> from the pregame.<br><button class="gold" id="usef" type="button" style="margin-top:8px">Use a free square</button>`}</div>`:''}
+    ${!over&&c&&!c.done&&(freeLeft()||freeLocked())?`<div class="next inst freebar">${!freeLeft()?`⭐ ${freeLocked()} free square${freeLocked()===1?'':'s'} locked. Each Ho unlocks one.`:(c.fm||[]).length?`⭐ You have <b>${freeLeft()} free square${freeLeft()===1?'':'s'}</b>. You already used one on this card. Switch to another card to use the next one.`:freeMode?`<b>Tap any open square</b> to mark it for free.<br><button class="ghost" id="cxf" type="button" style="margin-top:8px">Cancel</button>`:`⭐ You have <b>${freeLeft()} free square${freeLeft()===1?'':'s'}</b> from the pregame${freeLocked()?` (${freeLocked()} more locked until your next Ho)`:''}. 1 per card.<br><button class="gold" id="usef" type="button" style="margin-top:8px">Use a free square on this card</button>`}</div>`:''}
     ${over?'':pushBanner()}
     ${over?'':pepLine(op,now)}
     ${card}
@@ -603,7 +603,7 @@ function renderAdmin(){
   else {
     if(boss&&inGame){
       body+=`<h3>Game ${esc(S.game)}${ENDED()?' (ended)':''}</h3>`;
-      if(PRE()) body+=`<p><b>Pregame is on.</b> Everyone is earning free squares. The cards start when you kick off the game.</p><button class="gold" id="akick" type="button">Kick off the game!</button>`;
+      if(PRE()) body+=`<p><b>Pregame is on.</b> Everyone is earning free squares. The cards start on their own at 8 AM on Christmas Day, on each phone's clock. To start them early for everyone (for testing, say), use the button.</p><button class="ghost" id="akick" type="button">Start the cards now</button>`;
       if(!ENDED()) body+=`<button class="ghost" id="ainv" type="button">Invite players</button>
         <form id="bf"><label for="bn">Note with the bonus card (optional)<input type="text" id="bn" maxlength="80" placeholder="Merry Christmas!"></label>
         <button class="gold" type="submit">Send everyone a bonus card</button><div class="msg" id="bmsg" role="status"></div></form>
@@ -871,7 +871,7 @@ function backup(){
   clearTimeout(pushT);
   pushT=setTimeout(()=>{ const s=S; if(!s) return;
     const last=s.cards.filter(c=>c.done==="bingo").reduce((a,c)=>Math.max(a,c.doneAt||0),0);
-    DB.doc("games/"+s.game+"/players/"+pid(s.name)).set({name:s.name,gen:s.gen,hos:s.bingos,presents:Math.floor(s.bingos/PER_PRESENT),hoAt:last,readyAt:PRE()?0:(s.readyAt||0)-(s.skew||0),free:s.free||0,open:open(s).length,tz:TZ,where:AB&&s.abroad?AB.place:"",flag:AB&&s.abroad?AB.flag:"",state:JSON.stringify(s),updatedAt:Date.now()},{merge:true}).catch(()=>{});
+    DB.doc("games/"+s.game+"/players/"+pid(s.name)).set({name:s.name,gen:s.gen,hos:s.bingos,presents:Math.floor(s.bingos/PER_PRESENT),hoAt:last,readyAt:PRE()?startAt():(s.readyAt||0)-(s.skew||0),pre:PRE(),free:s.free||0,open:open(s).length,tz:TZ,where:AB&&s.abroad?AB.place:"",flag:AB&&s.abroad?AB.flag:"",state:JSON.stringify(s),updatedAt:Date.now()},{merge:true}).catch(()=>{});
   },1200);
 }
 async function remoteState(name,game){
@@ -906,10 +906,10 @@ function tap(i){
   const it=c.items[i];
   if(c.m[i]&&(c.fm||[]).includes(i)){c.m[i]=0;c.fm=c.fm.filter(x=>x!==i);S.freeUsed=Math.max(0,(S.freeUsed||0)-1);save();render();return;}
   if(c.m[i]){open(S).forEach(o=>same(o,it.t).forEach(j=>{if(!(o.fm||[]).includes(j))o.m[j]=0;}));save();render();return;}
-  if(freeMode){ if(!freeLeft()){freeMode=false;render();return;} freeMode=false; c.fm=(c.fm||[]).concat(i); S.freeUsed=(S.freeUsed||0)+1; return mark(c,i,true); }
-  if(it.s) dialog(`<div class="song">♪ ${esc(it.t)} ♪</div><h2>Sing it!</h2><p>Sing it out loud to claim this square!</p>
-    <div class="btns"><button class="gold" id="yes" type="button">I sang it</button><button class="ghost" id="no" type="button">Not yet</button></div>`,
-    ()=>{$("yes").onclick=()=>{close();const song=it.t;mark(c,i);S.sung=S.sung||[];if(!S.sung.includes(song)){S.sung.push(song);save();tell("sing",{song});}};$("no").onclick=close;});
+  if(freeMode){ if(!freeLeft()||(c.fm||[]).length){freeMode=false;render();return;} freeMode=false; c.fm=(c.fm||[]).concat(i); S.freeUsed=(S.freeUsed||0)+1; return mark(c,i,true); }
+  if(it.s) dialog(`<div class="song">♪ ${esc(it.t)} ♪</div><h2>Sing it!</h2><p>Sing it out loud, or be right there when someone else sings it, to claim this square!</p>
+    <div class="btns"><button class="gold" id="yes" type="button">I sang it</button><button class="gold" id="heard" type="button">I was there when it was sung</button><button class="ghost" id="no" type="button">Not yet</button></div>`,
+    ()=>{$("yes").onclick=()=>{close();const song=it.t;mark(c,i);S.sung=S.sung||[];if(!S.sung.includes(song)){S.sung.push(song);save();tell("sing",{song});}};$("heard").onclick=()=>{close();mark(c,i);};$("no").onclick=close;});
   else mark(c,i);
 }
 function mark(c,i,only){
@@ -1121,10 +1121,10 @@ function reelSlides(){
     {h:"Welcome to The Game of Ho's!", sub:"2026 edition 🎄", p:S?(AB?"Where are you playing from?":"Let's go over how it works."):"Let's get you in the game.", where:!!AB, entry:!S},
     {h:"Spot it, tap it", p:"Each card has 24 squares of things that happen over Christmas. When one happens, tap it.<br><br><b>Marking a square marks it on every open card that has it.</b> Tap again to undo.", vis:`<div class="rv"><div class="rvc"><i></i><i class="on">🎁</i><i></i><i></i></div><div class="rvc"><i></i><i></i><i class="on">🎁</i><i></i></div></div>`},
     {h:"Get a Ho", p:"5 in a row (across, down or diagonal) is a <b>Ho!</b> and unlocks a new card right away.<br><br>Yell “Ho!” after your first, “Ho Ho!” after your second. The third is a <b>“Ho Ho Ho!”</b> Go open a present! 🎁"},
-    {h:"New this year: the pregame", p:"The game starts early, on <b>Christmas Eve</b>. Before the cards open, play Christmas trivia and family challenges to earn up to <b>5 free squares</b>.<br><br>When Andy kicks off the game, use each free square on any square you want."},
+    {h:"New this year: the pregame", p:"The game starts early, on <b>Christmas Eve</b>. Before the cards open, play Christmas trivia and family challenges to earn up to <b>5 free squares</b>.<br><br>The cards start on their own at <b>8 AM on Christmas morning</b>, your time. Then use a free square on any square you want, 1 per card. 2 are ready at the start, and each Ho unlocks another."},
     {h:"A new card every hour", p:"A fresh card is ready at the top of each hour, <b>from 8 AM to 10 PM your time</b>. It waits for you, so you won't miss it.<br><br>The next one is ready at the top of the hour after you open it. Open one at 4:15 and the next is ready at 5:00."},
     {h:"4 cards at a time", p:"You can have up to <b>4 open cards</b>. If all 4 are open when a new card is ready, you pick one to swap out for it.<br><br>So a stinker card never lasts more than an hour. Cards you finish or swap out stay in your history."},
-    {h:"Sing it, talk trash", p:"♪ squares only count if you <b>sing it out loud</b>.<br><br>Use <b>Trash talk</b> to ping everyone, and turn on notifications to hear when someone gets a Ho or your next card is ready."+(AB?`<br><br>Playing from ${sw}? Your cards get squares about your day there instead of US TV and football.`:"")},
+    {h:"Sing it, talk trash", p:"♪ squares only count if you <b>sing it out loud</b>, or you're right there when someone else sings it.<br><br>Use <b>Trash talk</b> to ping everyone, and turn on notifications to hear when someone gets a Ho or your next card is ready."+(AB?`<br><br>Playing from ${sw}? Your cards get squares about your day there instead of US TV and football.`:"")},
     {h:"That's it. Go get some Ho's!", p:"You can watch this again anytime from <b>How to play</b>."+(!S&&!RE.code?"<br><br>No game code? Tap Let's play, then <b>Start a new game</b>.":""), last:true}
   ];
 }
@@ -1161,16 +1161,22 @@ function showReel(i){
       if($("rs"))$("rs").onclick=()=>{close();render();};
     },true);
 }
-/* ---------- Pregame (pregame.js): trivia and challenges earn free squares until the host kicks off the game ---------- */
+/* ---------- Pregame (pregame.js): trivia and challenges earn free squares until the cards start (8 AM Christmas Day, local) ---------- */
 const PG = window.PREGAME||{freeMax:0,triviaPerFree:3,trivia:[],challenges:[]};
 let gameWait=0, waitT=null, freeMode=false, triv=null, chalPick=null;
-const PRE = () => !!(GAMEDOC&&GAMEDOC.pre===true&&!ENDED());
-const freeLeft = () => S?Math.max(0,(S.free||0)-(S.freeUsed||0)):0;
+/* The cards start on their own at 8 AM on Christmas Day, on each phone's own clock. The host can start them early from the Host tab. */
+const START_MONTH = 11, START_DAY = 25, START_HOUR = 8;
+const startAt = () => { const y=new Date((GAMEDOC&&GAMEDOC.createdAt)||Date.now()).getFullYear(); return new Date(y,START_MONTH,START_DAY,START_HOUR,0,0,0).getTime(); };
+const PRE = () => !!(GAMEDOC&&GAMEDOC.pre===true&&!ENDED()&&nowT()<startAt());
+/* Free squares: at most 1 per card. 2 unlock when the cards start, and each Ho unlocks 1 more. */
+const FREE_START = 2;
+const freeLeft = () => S?Math.max(0,Math.min(S.free||0,FREE_START+(S.bingos||0))-(S.freeUsed||0)):0;
+const freeLocked = () => S?Math.max(0,(S.free||0)-(S.freeUsed||0)-freeLeft()):0;
 function ensureCards(){
   if(!S||ENDED()) return null;
   if(S.game&&online&&!GAMEDOC&&Date.now()-gameWait<5000){ if(!waitT) waitT=setTimeout(()=>{waitT=null;if(screen==="game")render();},5100); return "wait"; }
   if(PRE()) return "pre";
-  const st=(GAMEDOC&&GAMEDOC.startsAt)||0;
+  const st=(GAMEDOC&&(GAMEDOC.pre===true?startAt():GAMEDOC.startsAt))||0;
   const stale=st&&S.bingos===0&&S.cards.length&&S.cards.every(c=>c.at<st)&&!(S.dealtAt>=st);
   if(!S.cards.length||stale){
     if(pool().length<24) return null;
@@ -1193,8 +1199,8 @@ function pickChallenges(){
   chalPick=left.slice(0,3);
 }
 function kickOff(){
-  dialog(`<h2>Kick off the game?</h2><p>Everyone's first card opens, free squares are ready to use, and everyone gets a ping.</p>
-    <div class="btns"><button class="gold" id="yes" type="button">Kick it off!</button><button class="ghost" id="no" type="button">Not yet</button></div>`,
+  dialog(`<h2>Start the cards now?</h2><p>The pregame ends for everyone, their first card opens and everyone gets a ping.</p>
+    <div class="btns"><button class="gold" id="yes" type="button">Start the cards</button><button class="ghost" id="no" type="button">Not yet</button></div>`,
     ()=>{$("no").onclick=close;$("yes").onclick=()=>{close();gdoc().update({pre:false,startsAt:Date.now()}).then(()=>{if(screen!=="game")go("game");confetti(120);}).catch(()=>alertMsg("That didn't work. Try again."));};});
 }
 function renderPre(){
@@ -1215,8 +1221,7 @@ function renderPre(){
       <div class="stat"><b>${(S.cdone||[]).length}</b><span>challenges</span></div>
     </div>
     ${S.game?`<div class="gbar">Game <b>${esc(S.game)}</b>${GAMEDOC&&GAMEDOC.hostName?` · hosted by ${esc(GAMEDOC.hostName)}`:''} <button class="ghost" id="inv" type="button">Invite</button></div>`:''}
-    <div class="next"><b>It's the pregame!</b> The cards start when ${esc(GAMEDOC&&GAMEDOC.hostName||"the host")} kicks off the game. Until then, earn free squares to use on any square later: 1 for each challenge, and 1 for every ${PG.triviaPerFree} trivia answers you get right (up to ${PG.freeMax}).${full?'<br><b>You maxed out your free squares!</b> Keep playing for bragging rights.':''}</div>
-    ${host?`<div class="tools"><button class="gold" id="kick" type="button">Kick off the game!</button></div>`:''}
+    <div class="next"><b>It's the pregame!</b> The cards start at <b>8 AM on Christmas morning</b>, your time (${esc(dayClock(startAt()))}). Until then, earn free squares: 1 for each challenge, and 1 for every ${PG.triviaPerFree} trivia answers you get right (up to ${PG.freeMax}). Use them on any square once the cards start, 1 per card.${full?'<br><b>You maxed out your free squares!</b> Keep playing for bragging rights.':''}</div>
     ${pushBanner()}
     <section class="pgbox"><h3>Christmas trivia</h3>${triv&&!full&&triv.pick==null?`<p class="pgsub">${toNext} more right for your next free square</p>`:''}${tq}</section>
     <section class="pgbox"><h3>Challenges</h3><p class="pgsub">Honor system. Everyone gets a ping when you finish one.</p>
@@ -1311,7 +1316,7 @@ window.addEventListener("hashchange",()=>{if(location.hash==="#admin")go("admin"
 window.__bingo={get S(){return S},showSticker,advance,layout,ITEMS,get LIST(){return LIST},get online(){return online},get ADMIN(){return ADMIN}};
 start();
 /* ---------- Updates: when a new version is published, reload (progress is saved on the phone and online) ---------- */
-const APP_VERSION = "2026-12-14.15";
+const APP_VERSION = "2026-12-14.16";
 let updating=false;
 async function checkUpdate(){
   if(updating||location.protocol!=="https:") return;
