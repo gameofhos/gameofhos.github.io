@@ -480,7 +480,7 @@ function render(){
       <button class="ghost" id="howp" type="button">How to play</button>
     </div>
     ${AB&&!over?`<div class="tools"><button class="ghost" id="abt" type="button">${S.abroad?`${AB.flag} Playing from ${esc(AB.place)}: on`:`Playing from ${esc(AB.place)}? ${AB.flag}`}</button></div>`:''}
-    ${TEST||ADMIN?`<div class="tools"><button class="ghost" id="skip" type="button">Admin test: skip ahead 1 hour${S.skew?` (now +${Math.round(S.skew/HOUR)}h)`:''}</button></div>`:''}`;
+    ${TEST||ADMIN?`<div class="tools"><button class="ghost" id="skip" type="button">Admin test: skip ahead 1 hour${S.skew?` (now +${Math.round(S.skew/HOUR)}h)`:''}</button>${!rdy&&!over?'<button class="ghost" id="skipc" type="button">Admin test: next card now</button>':''}</div>`:''}`;
   app.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{view=+b.dataset.k;render();});
   app.querySelectorAll(".chip[data-p]").forEach(b=>b.onclick=()=>{view=+b.dataset.p;render();scrollTo({top:$("crd").offsetTop-90,behavior:"smooth"});});
   if($("back"))$("back").onclick=()=>{view=null;pickView();render();};
@@ -494,7 +494,7 @@ function render(){
   if($("again"))$("again").onclick=()=>{S=null;view=null;store.put(LAST,JSON.stringify({name:store.get(LAST).name,gen:0,game:""}));listenGame(null);render();};
   if($("howp"))$("howp").onclick=()=>showReel(0);
   if($("usef"))$("usef").onclick=()=>{freeMode=true;render();}; if($("cxf"))$("cxf").onclick=()=>{freeMode=false;render();};
-  if($("opn"))$("opn").onclick=openHourly; if($("swp"))$("swp").onclick=()=>askSwap(c.k); if($("skip"))$("skip").onclick=()=>{S.skew=(S.skew||0)+HOUR;save();tickNow();}; $("swap").onclick=()=>{S=null;view=null;listenGame(null);render();};
+  if($("opn"))$("opn").onclick=openHourly; if($("swp"))$("swp").onclick=()=>askSwap(c.k); if($("skip"))$("skip").onclick=()=>{S.skew=(S.skew||0)+HOUR;save();tickNow();}; if($("skipc"))$("skipc").onclick=()=>{S.skew=(S.skew||0)+Math.max(0,S.readyAt-nowT());save();tickNow();}; $("swap").onclick=()=>{S=null;view=null;listenGame(null);render();};
   if($("abt"))$("abt").onclick=()=>dialog(`<h2>${AB.flag} Playing from ${esc(AB.place)}</h2><p>${S.abroad?`Your new cards have ${esc(AB.place)} squares instead of US TV and football. Turn this off to go back to the home squares.`:`Turn this on if you're in ${esc(AB.place)}. Your new cards will swap US TV and football for squares about your day there, and everyone's pings will say where you are.`}</p><p style="font-size:16px">Cards you already have stay the same.</p>
     <div class="btns"><button class="gold" id="yes" type="button">${S.abroad?"Turn it off":"Turn it on"}</button><button class="ghost" id="no" type="button">Cancel</button></div>`,()=>{$("no").onclick=close;$("yes").onclick=()=>{if(S.abroad)delete S.abroad;else S.abroad=1;save();close();render();};});
 }
@@ -1252,6 +1252,7 @@ function renderPre(){
     </div>
     ${S.game?`<div class="gbar">Game <b>${esc(S.game)}</b>${GAMEDOC&&GAMEDOC.hostName?` · hosted by ${esc(GAMEDOC.hostName)}`:''} <button class="ghost" id="inv" type="button">Invite</button></div>`:''}
     <div class="cdown"><span>The cards start in</span><b>${esc(untilText(startAt()))}</b><small>Christmas morning at ${esc(clock(startAt()))}, your time</small></div>
+    ${host?`<div class="tools"><button class="gold" id="kick" type="button">${ISHOST()?"Host":"Admin"}: start the cards now</button></div>`:''}
     <div class="next"><b>It's the pregame!</b> The cards start at <b>8 AM on Christmas morning</b>, your time (${esc(dayClock(startAt()))}). Until then, earn free squares: 1 for each challenge, and 1 for every ${PG.triviaPerFree} trivia answers you get right (up to ${PG.freeMax}). Use them on any square once the cards start, 1 per card.${full?'<br><b>You maxed out your free squares!</b> Keep playing for bragging rights.':''}</div>
     ${pushBanner()}
     <section class="pgbox"><h3>Christmas trivia</h3><p class="pgsub">${perHr()} new questions every hour${nta?`. Next batch at ${esc(dayClock(nta))}`:''}.</p>${triv&&!full&&triv.pick==null?`<p class="pgsub">${toNext} more right for your next free square</p>`:''}${tq}</section>
