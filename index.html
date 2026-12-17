@@ -1099,13 +1099,15 @@ let startView="home";
 function newGameDialog(){
   const last=store.get(LAST);
   dialog(`<h2>Start a new game</h2><div class="rent"><label for="hnm">Your name</label><input id="hnm" autocomplete="given-name" maxlength="30" placeholder="Your name" value="${esc(RE.name||(last&&last.name)||"")}">
+    ${AB?`<label>Where are you playing from?</label><div class="rwhere"><button class="gold" type="button" data-nw="home">Texas 🤠</button><button class="ghost" type="button" data-nw="abroad">${esc(AB.place)} ${AB.flag}</button></div>`:''}
     <p class="msg" id="hmsg2" role="status"></p></div>
     <div class="btns"><button class="gold" id="yes" type="button">Start the game</button><button class="ghost" id="no" type="button">Cancel</button></div>`,()=>{
-      $("no").onclick=close;
+      $("no").onclick=close; let nw="home";
+      document.querySelectorAll("[data-nw]").forEach(x=>x.onclick=()=>{nw=x.dataset.nw;document.querySelectorAll("[data-nw]").forEach(y=>y.className=y===x?"gold":"ghost");});
       $("yes").onclick=async()=>{ const n=$("hnm").value.trim(); if(!n){$("hmsg2").textContent="Type your name first.";$("hnm").focus();return;}
         $("hmsg2").textContent="Starting a game…"; $("yes").disabled=true;
         const g=await createGame(n); if(!g){$("hmsg2").textContent="Couldn't start a game. Check your internet and try again.";$("yes").disabled=false;return;}
-        close(); START_ABROAD=whereAbroad(); store.put(WKEY,"1"); await begin(n,0,g,false); showInvite(true); };
+        close(); if(AB) store.put(WHERE,nw); START_ABROAD=nw==="abroad"; store.put(WKEY,"1"); await begin(n,0,g,false); showInvite(true); };
     });
 }
 function myGames(){
