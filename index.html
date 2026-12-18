@@ -128,7 +128,7 @@ main{max-width:620px;margin:0 auto;padding:14px max(10px,env(safe-area-inset-rig
 .pgbox{background:#0003;border-radius:16px;padding:14px;margin:12px 0}.pgbox h3{margin:0 0 4px;color:var(--gold)}.pgsub{font-size:15px;color:var(--muted);margin:0 0 8px}
 .tq{font-weight:800;font-size:18px;margin:6px 0 10px}.topts{display:grid;gap:8px}.tres{font-weight:800}.tres.ok{color:#7be39b}.tres.no{color:#ff9a9a}
 .chal{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid #ffffff1a}.chal button{flex:0 0 auto}
-.sq.fr::after{content:"⭐";font-size:13px}.sq.pick{outline:3px dashed var(--gold);outline-offset:-3px}
+.sq.fr::after{content:"⭐";font-size:13px}.sq.tu::after{content:"⏰ free";font-size:11px;white-space:nowrap}.sq.pick{outline:3px dashed var(--gold);outline-offset:-3px}
 .pep{text-align:center;color:var(--gold);font-weight:800;font-style:italic;font-size:18px;margin:10px 4px 4px}
 .gcrow{display:flex;gap:8px;align-items:stretch}.gcrow input{flex:1;min-width:0}.gcrow button{flex:0 0 auto;padding:8px 12px}
 .jland h2{text-align:center;margin:4px 0 12px}.jbox{background:#0003;border-radius:16px;padding:14px;margin:12px 0;text-align:center}.jbox h3{margin:0 0 6px}.jbox p{margin:6px 0}.jbox button{width:100%;margin-top:8px}
@@ -297,8 +297,17 @@ const AB = (window.ABROAD&&ABROAD.on)?ABROAD:null;
 const ABX = AB?{away:AB.away.map(x=>Object.assign({on:true,id:"ab-"+x.t.toLowerCase().replace(/[^a-z0-9]+/g,"-")},x)),home:AB.home.map(x=>Object.assign({on:true,id:"abh-"+x.t.toLowerCase().replace(/[^a-z0-9]+/g,"-")},x))}:null;
 let START_ABROAD = null;
 function pool(s){ s=s||S; const p=LIST.filter(x=>x.on); if(!AB) return p;
-  if(s&&s.abroad) return p.filter(x=>!AB.dropCats.includes(x.cat)&&!AB.dropItems.includes(x.t)).concat(ABX.away);
-  return p.concat(ABX.home); }
+  const t=nowT(), inWin=x=>winOpen(x.w,t);
+  if(s&&s.abroad) return p.filter(x=>!AB.dropCats.includes(x.cat)&&!AB.dropItems.includes(x.t)).concat(ABX.away.filter(inWin));
+  return p.concat(ABX.home.filter(inWin)); }
+/* Time windows (abroad.js): a square that needs the other side awake, or a certain day, is only dealt while its window is open,
+   and goes free ("Time's up") on open cards once a window has closed. Ignored before ABROAD.enforceFrom. */
+const WIN = AB&&AB.windows?Object.fromEntries(Object.entries(AB.windows).map(([k,a])=>[k,a.map(([f,u])=>[Date.parse(f),Date.parse(u)])])):{};
+const WFROM = AB&&AB.enforceFrom?Date.parse(AB.enforceFrom):Infinity;
+const winOpen = (w,t) => !w||!WIN[w]||t<WFROM||WIN[w].some(([f,u])=>t>=f&&t<u);
+const WMAP = AB?{away:Object.fromEntries(AB.away.filter(x=>x.w).map(x=>[x.t,x.w])),home:Object.fromEntries(AB.home.filter(x=>x.w).map(x=>[x.t,x.w]))}:null;
+function timeUp(s,t,now){ if(!WMAP) return false; const w=(s.abroad?WMAP.away:WMAP.home)[t];
+  return !!w&&!!WIN[w]&&now>=WFROM&&!winOpen(w,now)&&WIN[w].some(([f,u])=>u<=now); }
 const slug = t => t.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,80)||"item";
 LIST = ITEMS.map(x=>Object.assign({},x,{id:slug(x.t)}));
 const pack = x => ({t:x.t,q:x.q?1:0,s:x.s?1:0});
@@ -387,7 +396,7 @@ async function begin(name,gen,game,tryRemote){
   let s=store.get(skey(game,name,gen));
   if(!(s&&s.v===1)&&tryRemote){ $("app").innerHTML='<p class="empty">Looking for your game…</p>'; s=await remoteState(name,game); }
   if(!(s&&s.v===1)) s=fresh2(name,gen,game);
-  gameWait=Date.now(); S=s; S.game=game; if(AB&&START_ABROAD!=null){if(START_ABROAD)S.abroad=1;else delete S.abroad;} START_ABROAD=null; listenGame(game); advance(S); pickView(); save(); render(); applyBonus(); registerPush();
+  gameWait=Date.now(); S=s; S.game=game; if(AB&&START_ABROAD!=null){if(START_ABROAD)S.abroad=1;else delete S.abroad;} START_ABROAD=null; listenGame(game); advance(S); pickView(); save(); render(); applyBonus(); registerPush(); setTimeout(()=>{if(screen==="game")autoFree();},1500);
 }
 function fresh2(name,gen,game){
   const now=Date.now();
@@ -455,7 +464,7 @@ function render(){
       <div class="grid">${c.items.map((it,i)=>{
         if(!it) return `<div class="sq free">${STAR}FREE</div>`;
         const txt=it.q?`“${it.t}”`:it.t;
-        return `<button class="sq${it.s?' sing':''}${c.m[i]?' on':''}${c.m[i]&&(c.fm||[]).includes(i)?' fr':''}${freeMode&&!c.m[i]&&!c.done&&!(c.fm||[]).length?' pick':''}${wl.includes(i)?' win':''}" data-i="${i}" aria-pressed="${!!c.m[i]}"${c.done||over?' disabled':''}><span>${it.s?'<span class="n">♪ </span>':''}${esc(txt)}</span></button>`;
+        return `<button class="sq${it.s?' sing':''}${c.m[i]?' on':''}${c.m[i]&&(c.fm||[]).includes(i)?' fr':''}${c.m[i]&&(c.tu||[]).includes(i)?' tu':''}${freeMode&&!c.m[i]&&!c.done&&!(c.fm||[]).length?' pick':''}${wl.includes(i)?' win':''}" data-i="${i}" aria-pressed="${!!c.m[i]}"${c.done||over?' disabled':''}><span>${it.s?'<span class="n">♪ </span>':''}${esc(txt)}</span></button>`;
       }).join('')}</div>
     </section>
     ${rdy&&full&&!c.done?`<div class="tools"><button class="redb" id="swp" type="button">Swap out card ${c.k} for a new card</button></div>`:''}`;
@@ -885,8 +894,9 @@ const same = (c,t) => c.items.map((x,i)=>x&&x.t===t?i:-1).filter(i=>i>=0);
 function tap(i){
   const c=S.cards.find(x=>x.k===view); if(!c||c.done||ENDED()) return;
   const it=c.items[i];
+  if(c.m[i]&&(c.tu||[]).includes(i)) return alertMsg("Time's up on this one, so it's a free square.");
   if(c.m[i]&&(c.fm||[]).includes(i)){c.m[i]=0;c.fm=c.fm.filter(x=>x!==i);S.freeUsed=Math.max(0,(S.freeUsed||0)-1);save();render();return;}
-  if(c.m[i]){open(S).forEach(o=>same(o,it.t).forEach(j=>{if(!(o.fm||[]).includes(j))o.m[j]=0;}));save();render();return;}
+  if(c.m[i]){open(S).forEach(o=>same(o,it.t).forEach(j=>{if(!(o.fm||[]).includes(j)&&!(o.tu||[]).includes(j))o.m[j]=0;}));save();render();return;}
   if(freeMode){ if(!freeLeft()||(c.fm||[]).length){freeMode=false;render();return;} freeMode=false; c.fm=(c.fm||[]).concat(i); S.freeUsed=(S.freeUsed||0)+1; return mark(c,i,true); }
   if(it.s) dialog(`<div class="song">♪ ${esc(it.t)} ♪</div><h2>Sing it!</h2><p>Sing it out loud, or be right there when someone else sings it, to claim this square!</p>
     <div class="btns"><button class="gold" id="yes" type="button">I sang it</button><button class="gold" id="heard" type="button">I was there when it was sung</button><button class="ghost" id="no" type="button">Not yet</button></div>`,
@@ -894,27 +904,38 @@ function tap(i){
   else mark(c,i);
 }
 function mark(c,i,only){
-  const before=JSON.stringify(S), t=c.items[i].t, now=nowT();
+  const before=JSON.stringify(S), t=c.items[i].t;
   const cards=open(S); if(only) c.m[i]=1; else cards.forEach(o=>same(o,t).forEach(j=>o.m[j]=1));
-  const wins=cards.filter(o=>won(o.m)).sort((a,b)=>(a.k===c.k?-1:b.k===c.k?1:a.k-b.k));
+  settle(c,before);
+}
+function settle(c,before,auto){
+  const now=nowT(), cards=open(S);
+  const wins=cards.filter(o=>won(o.m)).sort((a,b)=>(c&&a.k===c.k?-1:c&&b.k===c.k?1:a.k-b.k));
   if(!wins.length){save();render();return;}
   const startB=S.bingos; let nk=null;
   wins.forEach(o=>{o.done="bingo";o.doneAt=now;S.bingos++;o.ho=S.bingos;const k=unlock(S,now,"bingo");if(nk==null)nk=k;});
-  view=nk; undo=before; pickView(); save(); render();
+  view=nk; undo=auto?null:before; pickView(); save(); render();
   const r=S.bingos%PER_PRESENT; S.toShare={type:Math.floor(S.bingos/PER_PRESENT)>Math.floor(startB/PER_PRESENT)?"present":"ho",n:r}; save();
-  celebrate(wins.map(o=>o.k),nk,startB,c.k);
+  celebrate(wins.map(o=>o.k),nk,startB,auto?null:c.k,auto);
 }
-function celebrate(ks,nk,startB,from){
+/* Time's up: squares whose window has closed mark themselves as free on every open card (abroad.js windows). */
+function autoFree(){
+  if(!S||!WMAP||ENDED()||PRE()||!$("ov").hidden) return;
+  const now=nowT(), before=JSON.stringify(S); let hit=false;
+  open(S).forEach(c=>c.items.forEach((it,i)=>{ if(it&&!c.m[i]&&timeUp(S,it.t,now)){c.m[i]=1;c.tu=(c.tu||[]).concat(i);hit=true;} }));
+  if(hit) settle(null,before,true);
+}
+function celebrate(ks,nk,startB,from,auto){
   const other = ks.filter(k=>k!==from), list = a => a.length===1?`card ${a[0]}`:`cards ${a.slice(0,-1).join(", ")} and ${a[a.length-1]}`;
-  const names = (ks.includes(from)?`Card ${from} is done.`:'') + (other.length?` That square also finished ${list(other)}${ks.includes(from)?'':`, which you weren't looking at`}.`:'');
+  const names = auto ? `Time ran out on a square, so it went free ⏰ and finished ${list(ks)}.` : (ks.includes(from)?`Card ${from} is done.`:'') + (other.length?` That square also finished ${list(other)}${ks.includes(from)?'':`, which you weren't looking at`}.`:'');
   const present = Math.floor(S.bingos/PER_PRESENT) > Math.floor(startB/PER_PRESENT);
   const n = S.bingos % PER_PRESENT;
   const extra = ks.length>1?` That's ${ks.length} Ho's at once!`:'';
   const what = present ? "Ho Ho Ho" : n===1 ? "Ho" : "Ho Ho";
   const go = nk?` and start card ${nk}`:'';
   const btns = `<div class="btns"><button class="gold" id="ok" type="button">Share my ${what}${go}</button></div>
-    <button class="small" id="quiet" type="button">${nk?`Start card ${nk} without sharing`:'Keep it to myself'}</button><button class="small" id="und" type="button">Oops, undo that last square</button>`;
-  const bind = () => { $("ok").onclick=()=>{shareHo();close();}; $("quiet").onclick=()=>{delete S.toShare;save();close();render();}; $("und").onclick=doUndo; };
+    <button class="small" id="quiet" type="button">${nk?`Start card ${nk} without sharing`:'Keep it to myself'}</button>${auto?'':'<button class="small" id="und" type="button">Oops, undo that last square</button>'}`;
+  const bind = () => { $("ok").onclick=()=>{shareHo();close();}; $("quiet").onclick=()=>{delete S.toShare;save();close();render();}; if($("und")) $("und").onclick=doUndo; };
   if(present){
     const more = n ? ` Then yell “${n===1?'Ho!':'Ho Ho!'}” for the next one.` : '';
     dialog(`${GIFT}<h2>Ho Ho Ho!</h2><p>${names}${extra} Go open a present from under the tree!${more}</p><p style="color:var(--gold)">${esc(pun("cheer"))}</p>${btns}`, bind, true);
@@ -1089,7 +1110,7 @@ function confetti(n){
 /* ---------- Clock ---------- */
 function tickNow(){
   if(!S||screen!=="game"||!$("ov").hidden) return;
-  render();
+  render(); autoFree();
 }
 setInterval(tickNow,30000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)tickNow();});
@@ -1349,7 +1370,7 @@ window.addEventListener("hashchange",()=>{if(location.hash==="#admin")go("admin"
 window.__bingo={get S(){return S},showSticker,advance,layout,ITEMS,get LIST(){return LIST},get online(){return online},get ADMIN(){return ADMIN}};
 start();
 /* ---------- Updates: when a new version is published, reload (progress is saved on the phone and online) ---------- */
-const APP_VERSION = "2026-12-14.19";
+const APP_VERSION = "2026-12-18.1";
 let updating=false;
 async function checkUpdate(){
   if(updating||location.protocol!=="https:") return;
