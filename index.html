@@ -126,7 +126,7 @@ main{max-width:620px;margin:0 auto;padding:14px max(10px,env(safe-area-inset-rig
 .past{display:block;width:100%;text-align:left;margin:8px 0}.past small{display:block;font-weight:600;color:var(--muted)}
 .cdown{text-align:center;background:var(--red);border:3px solid var(--gold);border-radius:18px;padding:12px;margin:12px 0}.cdown span,.cdown small{display:block;font-weight:700}.cdown b{display:block;font:700 40px/1.1 "Mountains of Christmas",Georgia,serif;color:var(--gold)}.cdown small{color:#fffaf0cc}
 .pgbox{background:#0003;border-radius:16px;padding:14px;margin:12px 0}.pgbox h3{margin:0 0 4px;color:var(--gold)}.pgsub{font-size:15px;color:var(--muted);margin:0 0 8px}
-.tq{font-weight:800;font-size:18px;margin:6px 0 10px}.topts{display:grid;gap:8px}.tres{font-weight:800}.tres.ok{color:#7be39b}.tres.no{color:#ff9a9a}
+.tq{font-weight:800;font-size:18px;margin:6px 0 10px}.topts{display:grid;grid-template-columns:1fr 1fr;gap:8px}.topts button{padding:10px 8px;line-height:1.2}.tres{font-weight:800}.tres.ok{color:#7be39b}.tres.no{color:#ff9a9a}
 .chal{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid #ffffff1a}.chal button{flex:0 0 auto}
 .sq.fr::after{content:"⭐";font-size:13px}.sq.tu::after{content:"⏰ free";font-size:11px;white-space:nowrap}.sq.pick{outline:3px dashed var(--gold);outline-offset:-3px}
 .pep{text-align:center;color:var(--gold);font-weight:800;font-style:italic;font-size:18px;margin:10px 4px 4px}
@@ -1276,9 +1276,9 @@ function renderPre(){
     ${S.game?`<div class="gbar">Game <b>${esc(S.game)}</b>${GAMEDOC&&GAMEDOC.hostName?` · hosted by ${esc(GAMEDOC.hostName)}`:''} <button class="ghost" id="inv" type="button">Invite</button></div>`:''}
     <div class="cdown"><span>The cards start in</span><b>${esc(untilText(startAt()))}</b><small>Christmas morning at ${esc(clock(startAt()))}, your time</small></div>
     ${host?`<div class="tools"><button class="gold" id="kick" type="button">${ISHOST()?"Host":"Admin"}: start the cards now</button></div>`:''}
+    <section class="pgbox"><h3>Christmas trivia</h3><p class="pgsub">${perHr()} new questions every hour${nta?`. Next batch at ${esc(dayClock(nta))}`:''}.${triv&&!full&&triv.pick==null?` ${toNext} more right for your next free square.`:''}</p>${tq}</section>
     <div class="next"><b>It's the pregame!</b> The cards start at <b>8 AM on Christmas morning</b>, your time (${esc(dayClock(startAt()))}). Until then, earn free squares: 1 for each challenge, and 1 for every ${PG.triviaPerFree} trivia answers you get right (up to ${PG.freeMax}). Use them on any square once the cards start, 1 per card.${full?'<br><b>You maxed out your free squares!</b> Keep playing for bragging rights.':''}</div>
     ${pushBanner()}
-    <section class="pgbox"><h3>Christmas trivia</h3><p class="pgsub">${perHr()} new questions every hour${nta?`. Next batch at ${esc(dayClock(nta))}`:''}.</p>${triv&&!full&&triv.pick==null?`<p class="pgsub">${toNext} more right for your next free square</p>`:''}${tq}</section>
     <section class="pgbox"><h3>Challenges</h3><p class="pgsub">Honor system. Everyone gets a ping when you finish one.</p>
       ${chalPick.length?chalPick.map(i=>`<div class="chal"><span>${esc(PG.challenges[i])}</span><button class="gold" type="button" data-c="${i}">Done!</button></div>`).join('')+`<button class="small" id="cshuf" type="button">Show me different ones</button>`:'<p>You did every challenge! 🏆</p>'}
     </section>
@@ -1298,7 +1298,7 @@ function renderPre(){
     const k=+b.dataset.a; triv.pick=k; S.tdone=S.tdone||[]; S.tdone.push(triv.i);
     if(triv.opts[k].ok){ S.tright=(S.tright||0)+1; if(S.tright%PG.triviaPerFree===0&&earnFree()){triv.earned=1;confetti(40);} }
     save(); renderPre(); });
-  if($("tnext"))$("tnext").onclick=()=>{nextTrivia();renderPre();};
+  if($("tnext"))$("tnext").onclick=()=>{nextTrivia();renderPre();const t=document.querySelector(".tq");if(t)t.scrollIntoView({block:"center"});};
   if($("cshuf"))$("cshuf").onclick=()=>{pickChallenges();renderPre();};
   app.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{ const i=+b.dataset.c;
     dialog(`<h2>Did you do it?</h2><p>“${esc(PG.challenges[i])}”</p><p style="font-size:16px">Honor system. Everyone gets a ping, so they can heckle you if you're lying.</p>
@@ -1370,7 +1370,7 @@ window.addEventListener("hashchange",()=>{if(location.hash==="#admin")go("admin"
 window.__bingo={get S(){return S},showSticker,advance,layout,ITEMS,get LIST(){return LIST},get online(){return online},get ADMIN(){return ADMIN}};
 start();
 /* ---------- Updates: when a new version is published, reload (progress is saved on the phone and online) ---------- */
-const APP_VERSION = "2026-12-18.1";
+const APP_VERSION = "2026-12-19.1";
 let updating=false;
 async function checkUpdate(){
   if(updating||location.protocol!=="https:") return;
