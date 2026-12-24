@@ -703,6 +703,7 @@ function inviteText(){
   return `🎄 Join my Game of Ho's!
 
 📲 ${boldText("You can add this as an app on your phone! Follow the instructions:")}
+🔔 On iPhone and iPad, you only get notifications if you add it and open it from the new icon.
 
 1. Open ${joinUrl()}
 2. Add it to your Home Screen:
@@ -710,7 +711,8 @@ function inviteText(){
 • iPhone Chrome: Share (top left) > View More > Add to Home Screen
 • Android: ⋮ (top right) > Add to Home screen
 Or tap "Show me how" in the game.
-3. Open it from the new icon, type your name, and enter the code ${c} (or copy the code and tap Paste code)`;
+3. Open it from the new icon, type your name, and enter the code ${c} (or copy the code and tap Paste code)
+4. Tap "Turn on notifications" to hear when your next card is ready`;
 }
 let inviteFile=null;
 fetch("icons/add-to-home-screen.png").then(r=>r.ok?r.blob():null).then(b=>{if(b)inviteFile=new File([b],"add-to-home-screen.png",{type:"image/png"});}).catch(()=>{});
