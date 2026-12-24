@@ -128,7 +128,7 @@ main{max-width:620px;margin:0 auto;padding:14px max(10px,env(safe-area-inset-rig
 .pgbox{background:#0003;border-radius:16px;padding:14px;margin:12px 0}.pgbox h3{margin:0 0 4px;color:var(--gold)}.pgsub{font-size:15px;color:var(--muted);margin:0 0 8px}
 .tq{font-weight:800;font-size:18px;margin:6px 0 10px}.topts{display:grid;grid-template-columns:1fr 1fr;gap:8px}.topts button{padding:10px 8px;line-height:1.2}.tres{font-weight:800}.tres.ok{color:#7be39b}.tres.no{color:#ff9a9a}
 .chal{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid #ffffff1a}.chal button{flex:0 0 auto}
-.sq.fr::after{content:"⭐";font-size:13px}.sq.tu::after{content:"⏰ free";font-size:11px;white-space:nowrap}.sq.pick{outline:3px dashed var(--gold);outline-offset:-3px}
+.sq.fr::after{content:"⭐";font-size:13px}.sq.tu::after{content:"⏰ free";font-size:11px;white-space:nowrap}.sq.nw{outline:3px solid var(--gold);outline-offset:-3px}.sq.pick{outline:3px dashed var(--gold);outline-offset:-3px}
 .pep{text-align:center;color:var(--gold);font-weight:800;font-style:italic;font-size:18px;margin:10px 4px 4px}
 .gcrow{display:flex;gap:8px;align-items:stretch}.gcrow input{flex:1;min-width:0}.gcrow button{flex:0 0 auto;padding:8px 12px}
 .jland h2{text-align:center;margin:4px 0 12px}.jbox{background:#0003;border-radius:16px;padding:14px;margin:12px 0;text-align:center}.jbox h3{margin:0 0 6px}.jbox p{margin:6px 0}.jbox button{width:100%;margin-top:8px}
@@ -298,8 +298,9 @@ const ABX = AB?{away:AB.away.map(x=>Object.assign({on:true,id:"ab-"+x.t.toLowerC
 let START_ABROAD = null;
 function pool(s){ s=s||S; const p=LIST.filter(x=>x.on); if(!AB) return p;
   const t=nowT(), inWin=x=>winOpen(x.w,t);
-  if(s&&s.abroad) return p.filter(x=>!AB.dropCats.includes(x.cat)&&!AB.dropItems.includes(x.t)).concat(ABX.away.filter(inWin));
-  return p.concat(ABX.home.filter(inWin)); }
+  const inn=x=>inWin(x)&&!isOff(x.t);
+  if(s&&s.abroad) return p.filter(x=>x.who!=="home"&&(x.who==="away"||!AB.dropCats.includes(x.cat)&&!AB.dropItems.includes(x.t))).concat(ABX.away.filter(inn));
+  return p.filter(x=>x.who!=="away").concat(ABX.home.filter(inn)); }
 /* Time windows (abroad.js): a square that needs the other side awake, or a certain day, is only dealt while its window is open,
    and goes free ("Time's up") on open cards once a window has closed. Ignored before ABROAD.enforceFrom. */
 const WIN = AB&&AB.windows?Object.fromEntries(Object.entries(AB.windows).map(([k,a])=>[k,a.map(([f,u])=>[Date.parse(f),Date.parse(u)])])):{};
@@ -313,7 +314,7 @@ LIST = ITEMS.map(x=>Object.assign({},x,{id:slug(x.t)}));
 const pack = x => ({t:x.t,q:x.q?1:0,s:x.s?1:0});
 
 const HOUR = 3600000, MAX_OPEN = 4, PER_PRESENT = 3;
-const KEY = "xmasbingo:v1:", LAST = "xmasbingo:last";
+const CHGKEY = "xmasbingo:changes", KEY = "xmasbingo:v1:", LAST = "xmasbingo:last";
 const LINES = [];
 for (let i=0;i<5;i++){LINES.push([0,1,2,3,4].map(j=>i*5+j));LINES.push([0,1,2,3,4].map(j=>j*5+i));}
 LINES.push([0,6,12,18,24],[4,8,12,16,20]);
@@ -366,7 +367,7 @@ function unlock(s,t,why){
   const p=pool(s); if(p.length<24) return null;
   const k=s.next++, m=Array(25).fill(0); m[12]=1;
   const items=deal(s.name,s.game?s.gen+"@"+s.game:s.gen,k,p).map(ix=>ix<0?null:pack(p[ix]));
-  s.cards.push({k,at:t,why,m,items,done:null,doneAt:null});
+  s.cards.push({k,at:t,why,m,items,done:null,doneAt:null,chg:liveAdds().map(c=>c.id)});
   return k;
 }
 const open = s => s.cards.filter(c=>!c.done);
@@ -396,7 +397,7 @@ async function begin(name,gen,game,tryRemote){
   let s=store.get(skey(game,name,gen));
   if(!(s&&s.v===1)&&tryRemote){ $("app").innerHTML='<p class="empty">Looking for your game…</p>'; s=await remoteState(name,game); }
   if(!(s&&s.v===1)) s=fresh2(name,gen,game);
-  gameWait=Date.now(); S=s; S.game=game; if(AB&&START_ABROAD!=null){if(START_ABROAD)S.abroad=1;else delete S.abroad;} START_ABROAD=null; listenGame(game); advance(S); pickView(); save(); render(); applyBonus(); registerPush(); setTimeout(()=>{if(screen==="game")autoFree();},1500);
+  gameWait=Date.now(); S=s; S.game=game; if(AB&&START_ABROAD!=null){if(START_ABROAD)S.abroad=1;else delete S.abroad;} START_ABROAD=null; listenGame(game); advance(S); pickView(); save(); render(); applyBonus(); registerPush(); setTimeout(()=>{if(screen==="game"){autoFree();loadChanges();}},1500);
 }
 function fresh2(name,gen,game){
   const now=Date.now();
@@ -408,6 +409,53 @@ function pickView(){
   const op=open(S).sort((a,b)=>a.at-b.at);
   if(!op.some(c=>c.k===view)) view=op.length?op[0].k:null;
 }
+
+/* ---------- Changes during the game (changes.json; make them with tools/change.mjs) ----------
+   Open phones check the file every minute, so a change needs no new version and no reload.
+   add:    joins the list for new cards; with cards:true it also lands on a random unmarked square of every open card (once per card).
+   remove: leaves the list; with cards:true, unmarked squares on open cards are swapped for another item.
+   Marked squares, free squares and finished cards never change. The last change to an item wins. */
+let CHG = [], LASTCHG = {}, DOCS = [];
+const isOff = t => { const c=LASTCHG[slug(t)]; return !!c&&c.op==="remove"; };
+const liveAdds = () => Object.values(LASTCHG).filter(c=>c.op==="add"&&c.cards);
+function setChanges(list){
+  CHG=(Array.isArray(list)?list:[]).filter(c=>c&&c.id&&typeof c.t==="string"&&c.t.trim()&&(c.op==="add"||c.op==="remove"));
+  LASTCHG={}; CHG.forEach(c=>LASTCHG[slug(c.t)]=c);
+  rebuildList();
+}
+async function loadChanges(){
+  if(document.hidden) return;
+  try{
+    const res=await fetch("changes.json?t="+Date.now(),{cache:"no-store"}); if(!res.ok) return;
+    const list=(await res.json()).changes; if(!Array.isArray(list)) return;
+    if(JSON.stringify(list)!==JSON.stringify(store.get(CHGKEY))){ store.set(CHGKEY,list); setChanges(list); refresh(); }
+    syncCards();
+  }catch(e){}
+}
+function syncCards(){
+  if(!S||!S.cards.length||!$("ov").hidden||(S.game&&!GAMEDOC&&Date.now()-gameWait<5000)||ENDED()||PRE()) return;
+  const p=pool(), any=a=>a[Math.floor(Math.random()*a.length)], has=(c,t)=>c.items.some(x=>x&&slug(x.t)===slug(t));
+  const adds=liveAdds(), added=new Set(adds.map(a=>slug(a.t))), news=[]; let hit=false;
+  const put=(c,i,x)=>{ c.items[i]=pack(x); c.nw=(c.nw||[]).filter(j=>j!==i).concat(i); hit=true; };
+  open(S).forEach(c=>{
+    c.items.forEach((it,i)=>{
+      const ch=it&&!c.m[i]&&LASTCHG[slug(it.t)]; if(!ch||ch.op!=="remove"||!ch.cards) return;
+      const x=any(p.filter(y=>!has(c,y.t))); if(!x) return;
+      put(c,i,x); news.push(`Card ${c.k}: “${it.t}” is out, “${x.t}” is in.`);
+    });
+    c.chg=c.chg||[];
+    adds.filter(a=>!c.chg.includes(a.id)).forEach(a=>{
+      const x=p.find(y=>slug(y.t)===slug(a.t)); if(!x) return;
+      c.chg.push(a.id); hit=true; if(has(c,x.t)) return;
+      const i=any(c.items.map((it,j)=>it&&!c.m[j]&&!added.has(slug(it.t))?j:-1).filter(j=>j>=0)); if(i==null) return;
+      put(c,i,x); news.push(`Card ${c.k}: “${x.t}” is new.`);
+    });
+  });
+  if(!hit) return;
+  if(news.length) S.news=(S.news||[]).concat(news).slice(-8);
+  save(); if(screen==="game") render();
+}
+const newsBox = () => S.news&&S.news.length?`<div class="next inst"><b>Andy changed some squares</b><br>${S.news.map(esc).join("<br>")}<br><button class="gold" id="nwok" type="button" style="margin-top:8px">Got it</button></div>`:'';
 
 /* ---------- Rendering ---------- */
 const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 1.8l3 6.6 7.2.8-5.4 4.9 1.5 7.1L12 17.6l-6.3 3.6 1.5-7.1L1.8 9.2l7.2-.8z"/></svg>';
@@ -464,7 +512,7 @@ function render(){
       <div class="grid">${c.items.map((it,i)=>{
         if(!it) return `<div class="sq free">${STAR}FREE</div>`;
         const txt=it.q?`“${it.t}”`:it.t;
-        return `<button class="sq${it.s?' sing':''}${c.m[i]?' on':''}${c.m[i]&&(c.fm||[]).includes(i)?' fr':''}${c.m[i]&&(c.tu||[]).includes(i)?' tu':''}${freeMode&&!c.m[i]&&!c.done&&!(c.fm||[]).length?' pick':''}${wl.includes(i)?' win':''}" data-i="${i}" aria-pressed="${!!c.m[i]}"${c.done||over?' disabled':''}><span>${it.s?'<span class="n">♪ </span>':''}${esc(txt)}</span></button>`;
+        return `<button class="sq${it.s?' sing':''}${c.m[i]?' on':''}${c.m[i]&&(c.fm||[]).includes(i)?' fr':''}${c.m[i]&&(c.tu||[]).includes(i)?' tu':''}${freeMode&&!c.m[i]&&!c.done&&!(c.fm||[]).length?' pick':''}${wl.includes(i)?' win':''}${!c.done&&!c.m[i]&&(c.nw||[]).includes(i)?' nw':''}" data-i="${i}" aria-pressed="${!!c.m[i]}"${c.done||over?' disabled':''}><span>${it.s?'<span class="n">♪ </span>':''}${esc(txt)}</span></button>`;
       }).join('')}</div>
     </section>
     ${rdy&&full&&!c.done?`<div class="tools"><button class="redb" id="swp" type="button">Swap out card ${c.k} for a new card</button></div>`:''}`;
@@ -477,6 +525,7 @@ function render(){
     </div>
     ${gbar}${overBox}
     ${!over&&S.toShare&&$("ov").hidden?`<div class="next inst"><b>Share your ${S.toShare.type==="present"?"Ho Ho Ho":S.toShare.n===2?"Ho Ho":"Ho"} with the group?</b><br><button class="gold" id="shnow" type="button" style="margin-top:8px">Share my Ho</button> <button class="ghost" id="shno" type="button" style="margin-top:8px">No thanks</button></div>`:''}
+    ${over?'':newsBox()}
     ${over?'':`<div class="next">${nextTxt}</div>`}
     ${!over&&c&&!c.done&&(freeLeft()||freeLocked())?`<div class="next inst freebar">${!freeLeft()?`⭐ ${freeLocked()} free square${freeLocked()===1?'':'s'} locked. Each Ho unlocks one.`:(c.fm||[]).length?`⭐ You have <b>${freeLeft()} free square${freeLeft()===1?'':'s'}</b>. You already used one on this card. Switch to another card to use the next one.`:freeMode?`<b>Tap any open square</b> to mark it for free.<br><button class="ghost" id="cxf" type="button" style="margin-top:8px">Cancel</button>`:`⭐ You have <b>${freeLeft()} free square${freeLeft()===1?'':'s'}</b> from the pregame${freeLocked()?` (${freeLocked()} more locked until your next Ho)`:''}. 1 per card.<br><button class="gold" id="usef" type="button" style="margin-top:8px">Use a free square on this card</button>`}</div>`:''}
     ${over?'':pushBanner()}
@@ -495,6 +544,7 @@ function render(){
   if($("back"))$("back").onclick=()=>{view=null;pickView();render();};
   app.querySelectorAll(".sq[data-i]").forEach(b=>b.onclick=()=>tap(+b.dataset.i));
   if($("pushon"))$("pushon").onclick=turnOnPush;
+  if($("nwok"))$("nwok").onclick=()=>{delete S.news;S.cards.forEach(x=>delete x.nw);save();render();};
   if($("shnow"))$("shnow").onclick=shareHo;
   if($("taunt"))$("taunt").onclick=showTaunts;
   if($("shno"))$("shno").onclick=()=>{delete S.toShare;save();render();};
@@ -529,7 +579,7 @@ function renderList(){
   const n=pool().length;
   $("app").innerHTML=`<div class="ed">
     <h2>The list</h2>
-    <p>${n} items are in play. New cards are dealt from these. Cards you already have keep their squares.</p>
+    <p>${n} items are in play. New cards are dealt from these. Cards you already have keep their squares, unless Andy changes one.</p>
     ${online?`<form id="addf">
       <label for="at">Suggest an item<input type="text" id="at" maxlength="60" autocomplete="off" placeholder="Something that might happen"></label>
       <div class="two">
@@ -543,7 +593,7 @@ function renderList(){
     ${ADMIN&&PENDING.length?`<h3>Suggestions waiting for you</h3>${PENDING.map(p=>`<div class="row pend"><span>${p.style==="sing"?'♪ ':''}${esc(p.style==="quote"?`“${p.text}”`:p.text)}<small>${esc(p.category||'')}${p.by?` · from ${esc(p.by)}`:''}</small></span><button class="gold" data-ok="${esc(p.id)}" type="button">Add</button><button class="ghost" data-no="${esc(p.id)}" type="button">No</button></div>`).join('')}`:''}
     <div id="elist"></div></div>`;
   if($("addf")){ $("ac").onchange=()=>{if($("ac").value.startsWith("Sing"))$("as").value="sing";}; $("addf").onsubmit=addItem; }
-  $("app").querySelectorAll("[data-ok]").forEach(b=>b.onclick=()=>{b.disabled=true;DB.doc("items/"+b.dataset.ok).update({status:"ok",inPlay:true}).catch(()=>b.disabled=false);});
+  $("app").querySelectorAll("[data-ok]").forEach(b=>b.onclick=()=>{b.disabled=true;DB.doc("items/"+b.dataset.ok).update({status:"ok",inPlay:true,changedAt:Date.now()}).catch(()=>b.disabled=false);});
   $("app").querySelectorAll("[data-no]").forEach(b=>b.onclick=()=>{b.disabled=true;DB.doc("items/"+b.dataset.no).delete().catch(()=>b.disabled=false);});
   fillList();
 }
@@ -561,7 +611,7 @@ function fillList(){
   el.querySelectorAll("input[data-id]").forEach(b=>b.onchange=()=>{
     const x=LIST.find(y=>y.id===b.dataset.id); if(!x) return;
     b.closest(".row").classList.toggle("off",!b.checked);
-    DB.doc("items/"+x.id).set({text:x.t,category:x.cat,style:x.s?"sing":x.q?"quote":"plain",status:"ok",inPlay:b.checked},{merge:true})
+    DB.doc("items/"+x.id).set({text:x.t,category:x.cat,style:x.s?"sing":x.q?"quote":"plain",status:"ok",inPlay:b.checked,changedAt:Date.now()},{merge:true})
       .catch(()=>{b.checked=!b.checked;b.closest(".row").classList.toggle("off",!b.checked);});
   });
 }
@@ -573,7 +623,7 @@ async function addItem(e){
   if(have&&(have.on||!ADMIN)){msg.textContent="That one's already on the list.";return;}
   const doc={text:t,style:$("as").value,category:$("ac").value,addedAt:Date.now(),by:S?S.name:""};
   try{
-    if(ADMIN) await DB.doc("items/"+id).set(Object.assign(doc,{status:"ok",inPlay:true}),{merge:true});
+    if(ADMIN) await DB.doc("items/"+id).set(Object.assign(doc,{status:"ok",inPlay:true,changedAt:Date.now()}),{merge:true});
     else await DB.doc("items/"+id).set(Object.assign(doc,{status:"pending",inPlay:false}));
     msg.textContent=ADMIN?`Added “${t}”.`:`Thanks! Andy will see “${t}”.`; $("at").value="";
   }catch(err){ msg.textContent="Someone already suggested that one."; }
@@ -645,11 +695,17 @@ let DB=null, AUTH=null, ME=null, ADMIN=false, online=false, BOARD=[], PENDING=[]
 let authOk; const authReady=new Promise(r=>authOk=r);
 const pid = n => slug(norm(n))||("p"+hash(norm(n)));
 function rebuildList(docs){
+  docs=DOCS=docs||DOCS;
   const by={}; docs.forEach(d=>by[d.id]=d);
   const base=ITEMS.map(x=>{const id=slug(x.t),d=by[id];return Object.assign({},x,{id,on:d&&d.status==="ok"&&typeof d.inPlay==="boolean"?d.inPlay:x.on});});
   const have=new Set(base.map(x=>x.id));
   const extra=docs.filter(d=>d.status==="ok"&&!have.has(d.id)&&d.text).map(d=>({id:d.id,t:d.text,cat:d.category||"Around the House",q:d.style==="quote"?1:0,s:d.style==="sing"?1:0,on:d.inPlay!==false}));
-  LIST=base.concat(extra); PENDING=docs.filter(d=>d.status==="pending"&&!have.has(d.id));
+  LIST=base.concat(extra);
+  /* changes.json on top, unless the item was switched by hand on the admin list after that change */
+  const inList=new Set(LIST.map(x=>x.id)), abroadToo=new Set(ABX?ABX.away.concat(ABX.home).map(x=>slug(x.t)):[]);
+  LIST.forEach(x=>{const c=LASTCHG[x.id]; if(!c||((by[x.id]||{}).changedAt||0)>c.at) return; x.on=c.op==="add"; if(c.who) x.who=c.who;});
+  Object.entries(LASTCHG).forEach(([id,c])=>{ if(c.op==="add"&&!inList.has(id)&&!abroadToo.has(id)) LIST.push({id,t:c.t,cat:c.cat||"Around the House",q:c.q?1:0,s:c.s?1:0,who:c.who,on:true}); });
+  PENDING=docs.filter(d=>d.status==="pending"&&!have.has(d.id));
 }
 function listen(){
   unsub.forEach(f=>f()); unsub=[];
@@ -1117,7 +1173,7 @@ function confetti(n){
 /* ---------- Clock ---------- */
 function tickNow(){
   if(!S||screen!=="game"||!$("ov").hidden) return;
-  render(); autoFree();
+  render(); autoFree(); syncCards();
 }
 setInterval(tickNow,30000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)tickNow();});
@@ -1366,6 +1422,8 @@ function joinLanding(c){
   $("jweb").onclick=()=>{joinHere=true;render();RE.code=c;showReel(0);};
 }
 function start(){
+  setChanges(store.get(CHGKEY)); loadChanges(); setInterval(loadChanges,60e3);
+  document.addEventListener("visibilitychange",loadChanges); window.addEventListener("pageshow",loadChanges);
   initOnline();
   const last=store.get(LAST);
   const jq=((location.search.match(/[?&]join=([A-Za-z0-9]{4,8})/)||[])[1]||"").toUpperCase();
@@ -1377,7 +1435,7 @@ window.addEventListener("hashchange",()=>{if(location.hash==="#admin")go("admin"
 window.__bingo={get S(){return S},showSticker,advance,layout,ITEMS,get LIST(){return LIST},get online(){return online},get ADMIN(){return ADMIN}};
 start();
 /* ---------- Updates: when a new version is published, reload (progress is saved on the phone and online) ---------- */
-const APP_VERSION = "2026-12-23.1";
+const APP_VERSION = "2026-12-24.1";
 let updating=false;
 async function checkUpdate(){
   if(updating||location.protocol!=="https:") return;
