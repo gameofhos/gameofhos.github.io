@@ -58,6 +58,7 @@ main{max-width:620px;margin:0 auto;padding:14px max(10px,env(safe-area-inset-rig
 .hold{position:relative;overflow:hidden;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .hold::before{content:"";position:absolute;inset:0;background:var(--red);transform:scaleX(0);transform-origin:left;transition:transform .2s}
 .hold.on::before{transform:scaleX(1);transition:transform 2s linear}
+.redb.hold::before{background:var(--gold2)}
 .hold span{position:relative;pointer-events:none}
 .redb{background:var(--red);color:var(--snow);box-shadow:0 4px 0 var(--red2)}
 .history{margin-top:18px;text-align:center;color:var(--muted);font-size:14px}
@@ -654,7 +655,7 @@ function renderAdmin(){
         <p>${bonusCards().length} bonus card${bonusCards().length===1?'':'s'} sent in this game. Players who join later don't get earlier ones.</p>
         ${giftForm()}
         ${HOSTPIN?`<p>Host PIN: <b>${esc(HOSTPIN)}</b>. Use it to host from another phone (tap the title 5 times there).</p>`:''}
-        <button class="redb" id="endg" type="button">End the game</button>`;
+        <button class="redb hold" id="endg" type="button"><span>Hold to end the game</span></button>`;
     } else if(inGame&&!boss){
       body+=`<form id="hf"><label for="hp">Host PIN for game ${esc(S.game)}<input type="text" id="hp" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="6-digit PIN"></label>
         <button class="gold" type="submit">Host from this phone</button><div class="msg" id="hmsg" role="status"></div></form>`;
@@ -673,9 +674,9 @@ function renderAdmin(){
   $("app").innerHTML=`<div class="ed"><h2>${ADMIN?'Admin':host?'Host':'Host or admin'}</h2>${body}</div>`;
   if($("ainv")) $("ainv").onclick=()=>showInvite(false);
   if($("akick")) holdButton($("akick"),kickOff);
-  if($("endg")) $("endg").onclick=()=>dialog(`<h2>End the game?</h2><p>Everyone's cards lock and the final standings show. This can't be undone.</p>
+  if($("endg")) holdButton($("endg"),()=>dialog(`<h2>End the game?</h2><p>Everyone's cards lock and the final standings show. This can't be undone.</p>
     <div class="btns"><button class="gold" id="yes" type="button">End the game</button><button class="ghost" id="no" type="button">Keep playing</button></div>`,
-    ()=>{$("no").onclick=close;$("yes").onclick=()=>{close();gdoc().update({endedAt:Date.now(),endedBy:S.name}).catch(()=>alertMsg("That didn't work. Try again."));};});
+    ()=>{$("no").onclick=close;$("yes").onclick=()=>{close();gdoc().update({endedAt:Date.now(),endedBy:S.name}).catch(()=>alertMsg("That didn't work. Try again."));};}));
   if($("hf")) $("hf").onsubmit=async e=>{e.preventDefault();const pin=$("hp").value.trim();if(!pin)return;
     try{ await gdoc("hosts/"+ME.uid).set({pin}); HOSTOK=true; loadPin(); document.activeElement.blur(); renderNav(); render(); }
     catch(err){ $("hmsg").textContent="That PIN didn't work."; }};
@@ -1547,7 +1548,7 @@ window.addEventListener("hashchange",()=>{if(location.hash==="#admin")go("admin"
 window.__bingo={get S(){return S},showSticker,advance,layout,ITEMS,get LIST(){return LIST},get online(){return online},get ADMIN(){return ADMIN}};
 start();
 /* ---------- Updates: when a new version is published, reload (progress is saved on the phone and online) ---------- */
-const APP_VERSION = "2026-12-24.3";
+const APP_VERSION = "2026-12-24.4";
 let updating=false;
 async function checkUpdate(){
   if(updating||location.protocol!=="https:") return;
