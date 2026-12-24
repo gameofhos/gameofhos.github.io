@@ -400,7 +400,7 @@ async function begin(name,gen,game,tryRemote){
 }
 function fresh2(name,gen,game){
   const now=Date.now();
-  const s={v:1,name,gen,game,start:now,readyAt:nextReady(now),next:1,bingos:0,seen:0,cards:[]};
+  const s={v:1,name,gen,game,start:now,joined:now,readyAt:nextReady(now),next:1,bingos:0,seen:0,cards:[]};
   if(AB&&START_ABROAD) s.abroad=1;
   return s;  /* the first card is dealt by ensureCards, once we know the game isn't in its pregame */
 }
@@ -478,7 +478,7 @@ function render(){
     ${gbar}${overBox}
     ${!over&&S.toShare&&$("ov").hidden?`<div class="next inst"><b>Share your ${S.toShare.type==="present"?"Ho Ho Ho":S.toShare.n===2?"Ho Ho":"Ho"} with the group?</b><br><button class="gold" id="shnow" type="button" style="margin-top:8px">Share my Ho</button> <button class="ghost" id="shno" type="button" style="margin-top:8px">No thanks</button></div>`:''}
     ${over?'':`<div class="next">${nextTxt}</div>`}
-    ${!over&&c&&!c.done&&(freeLeft()||freeLocked())?`<div class="next inst freebar">${!freeLeft()?`⭐ ${freeLocked()} free square${freeLocked()===1?'':'s'} locked. Each Ho unlocks one.`:(c.fm||[]).length?`⭐ You have <b>${freeLeft()} free square${freeLeft()===1?'':'s'}</b>. You already used one on this card. Switch to another card to use the next one.`:freeMode?`<b>Tap any open square</b> to mark it for free.<br><button class="ghost" id="cxf" type="button" style="margin-top:8px">Cancel</button>`:`⭐ You have <b>${freeLeft()} free square${freeLeft()===1?'':'s'}</b> from the pregame${freeLocked()?` (${freeLocked()} more locked until your next Ho)`:''}. 1 per card.<br><button class="gold" id="usef" type="button" style="margin-top:8px">Use a free square on this card</button>`}</div>`:''}
+    ${!over&&c&&!c.done&&(freeLeft()||freeLocked())?`<div class="next inst freebar">${!freeLeft()?`⭐ ${freeLocked()} free square${freeLocked()===1?'':'s'} locked. Each Ho unlocks one.`:(c.fm||[]).length?`⭐ You have <b>${freeLeft()} free square${freeLeft()===1?'':'s'}</b>. You already used one on this card. Switch to another card to use the next one.`:freeMode?`<b>Tap any open square</b> to mark it for free.<br><button class="ghost" id="cxf" type="button" style="margin-top:8px">Cancel</button>`:`⭐ You have <b>${freeLeft()} free square${freeLeft()===1?'':'s'}</b>${freeLocked()?` (${freeLocked()} more locked until your next Ho)`:''}. 1 per card.<br><button class="gold" id="usef" type="button" style="margin-top:8px">Use a free square on this card</button>`}</div>`:''}
     ${over?'':pushBanner()}
     ${over?'':pepLine(op,now)}
     ${card}
@@ -597,7 +597,8 @@ function renderAdmin(){
       if(!ENDED()) body+=`<button class="ghost" id="ainv" type="button">Invite players</button>
         <form id="bf"><label for="bn">Note with the bonus card (optional)<input type="text" id="bn" maxlength="80" placeholder="Merry Christmas!"></label>
         <button class="gold" type="submit">Send everyone a bonus card</button><div class="msg" id="bmsg" role="status"></div></form>
-        <p>${BONUS.length} bonus card${BONUS.length===1?'':'s'} sent in this game. Players who join later don't get earlier ones.</p>
+        <p>${bonusCards().length} bonus card${bonusCards().length===1?'':'s'} sent in this game. Players who join later don't get earlier ones.</p>
+        ${giftForm()}
         ${HOSTPIN?`<p>Host PIN: <b>${esc(HOSTPIN)}</b>. Use it to host from another phone (tap the title 5 times there).</p>`:''}
         <button class="redb" id="endg" type="button">End the game</button>`;
     } else if(inGame&&!boss){
@@ -632,8 +633,32 @@ function renderAdmin(){
     catch(err){ $("cmsg2").textContent="That code didn't work."; }};
   if($("sf2")) $("sf2").onsubmit=e=>{e.preventDefault();const c=$("sc").value.trim();if(c.length<4){$("smsg2").textContent="Use at least 4 characters.";return;}
     DB.doc("meta/code").set({code:c,at:Date.now()}).then(()=>{$("smsg2").textContent="Saved. Tap the game's title 5 times on any phone to enter it.";$("sc").value="";}).catch(()=>{$("smsg2").textContent="That didn't save.";});};
+  bindGiftForm();
   if($("bf")) $("bf").onsubmit=e=>{e.preventDefault();const b=e.target.querySelector("button");b.disabled=true;
     gdoc().collection("bonus").add({at:Date.now(),note:$("bn").value.trim(),from:S.name}).then(()=>{$("bmsg").textContent="Sent! Everyone's game gets a bonus card.";$("bn").value="";}).catch(()=>{$("bmsg").textContent="That didn't send. Try again.";}).finally(()=>b.disabled=false);};
+}
+/* Host tab: give free squares to everyone or to one player. The choices live in GF because this screen redraws whenever a player's game changes. */
+const GF={to:"",n:1,note:"",msg:""};
+const sqs = n => `${n} free square${n===1?'':'s'}`;
+function giftForm(){
+  const ps=BOARD.slice().sort((a,b)=>a.name.localeCompare(b.name)), given=gifts();
+  return `<form id="ff"><div class="two"><label for="fto">Give free squares to<select id="fto"><option value="">Everyone</option>${ps.map(p=>`<option value="${esc(p.id)}"${GF.to===p.id?' selected':''}>${esc(p.name)}</option>`).join('')}</select></label>
+    <label for="fn">How many<select id="fn">${[1,2,3,4,5].map(n=>`<option${GF.n===n?' selected':''}>${n}</option>`).join('')}</select></label></div>
+    <label for="fnote">Note (optional)<input type="text" id="fnote" maxlength="80" placeholder="For being on the nice list" value="${esc(GF.note)}"></label>
+    <button class="gold" type="submit">${esc(giftLabel())}</button><div class="msg" id="fmsg" role="status">${esc(GF.msg)}</div></form>
+    <p>These are ready to use right away, 1 per card, on top of the ones from the pregame.${given.length?` Given so far: ${given.slice(-6).reverse().map(b=>`${esc(b.to?b.toName||b.to:"Everyone")} (${giftN(b)})`).join(", ")}${given.length>6?" and more":""}.`:''}</p>`;
+}
+function giftName(){ const p=BOARD.find(x=>x.id===GF.to); return p?p.name:GF.to; }
+function giftLabel(){ return `Give ${GF.to?giftName():"everyone"} ${sqs(GF.n)}`; }
+function bindGiftForm(){
+  const f=$("ff"); if(!f) return; const b=f.querySelector("button");
+  const upd=()=>{GF.to=$("fto").value;GF.n=+$("fn").value;GF.note=$("fnote").value;GF.msg="";$("fmsg").textContent="";b.textContent=giftLabel();};
+  $("fto").onchange=$("fn").onchange=$("fnote").oninput=upd;
+  f.onsubmit=e=>{ e.preventDefault(); if(b.disabled) return; b.disabled=true;
+    const to=GF.to, toName=to?giftName():"", n=GF.n;
+    const say=(m,ok)=>{ GF.msg=m; if(ok){GF.to="";GF.n=1;GF.note="";} if(document.activeElement&&document.activeElement.closest("#ff")) document.activeElement.blur(); if(screen==="admin") render(); };
+    gdoc().collection("bonus").add({type:"free",to,toName,n,at:Date.now(),note:GF.note.trim(),from:S.name})
+      .then(()=>say(`Sent! ${to?toName+" gets":"Everyone gets"} ${sqs(n)}.`,true)).catch(()=>say("That didn't send. Try again.")); };
 }
 function alertMsg(t){ dialog(`<p>${esc(t)}</p><div class="btns"><button class="gold" id="no" type="button">OK</button></div>`,()=>{$("no").onclick=close;}); }
 async function checkAdmin(){ try{ await DB.doc("meta/admin").get(); ADMIN=true; }catch(e){ ADMIN=false; } }
@@ -668,7 +693,7 @@ function listenGame(code,force){
   const g=DB.collection("games").doc(code);
   unsubG.push(g.onSnapshot(d=>{const was=ENDED();GAMEDOC=d.exists?d.data():null;if(ISHOST()&&HOSTPIN==null)loadPin();if(ENDED()!==was)close();refresh();},()=>{}));
   unsubG.push(g.collection("players").onSnapshot(q=>{BOARD=q.docs.map(d=>{const x=d.data();return {id:d.id,name:x.name||d.id,flag:x.flag||"",free:x.free||0,hos:x.hos||0,presents:x.presents||0,at:x.hoAt||0};});refresh();},()=>{}));
-  unsubG.push(g.collection("bonus").onSnapshot(q=>{BONUS=q.docs.filter(d=>!d.metadata.hasPendingWrites).map(d=>Object.assign({id:d.id},d.data())).filter(d=>typeof d.at==="number");applyBonus();refresh();},()=>{}));
+  unsubG.push(g.collection("bonus").onSnapshot({includeMetadataChanges:true},q=>{BONUS=q.docs.filter(d=>!d.metadata.hasPendingWrites).map(d=>Object.assign({id:d.id},d.data())).filter(d=>typeof d.at==="number");applyBonus();refresh();},()=>{}));
   g.collection("hosts").doc(ME.uid).get().then(d=>{if(d.exists){HOSTOK=true;loadPin();refresh();}}).catch(()=>{});
 }
 function loadPin(){ if(GAMEID) DB.doc("games/"+GAMEID+"/private/host").get().then(d=>{if(d.exists){HOSTPIN=d.data().pin;refresh();}}).catch(()=>{}); }
@@ -727,7 +752,7 @@ function showInvite(isNew){
       <a class="ghost btnlink" id="isms" href="${esc(sms)}">Text it</a><button class="ghost" id="icpy" type="button">Copy</button></div>
     <p id="imsg" role="status" style="font-size:16px;min-height:1.2em"></p>
     <details class="ipre"><summary>See the message</summary><pre>${esc(msg)}</pre></details>
-    ${isNew?'<p style="font-size:16px">You\'re the host. The Host tab lets you send bonus cards and end the game.</p>':''}
+    ${isNew?'<p style="font-size:16px">You\'re the host. The Host tab lets you send bonus cards, give free squares and end the game.</p>':''}
     <button class="small" id="no" type="button">${isNew?"Let's play":"Done"}</button>`,
     ()=>{$("no").onclick=close;
       if($("ishr"))$("ishr").onclick=()=>navigator.share(withPic?{files:[inviteFile],text:msg}:{title:"The Game of Ho's",text:msg}).catch(e=>{if(withPic&&e&&e.name!=="AbortError")navigator.share({text:msg}).catch(()=>{});});
@@ -868,7 +893,7 @@ function backup(){
   clearTimeout(pushT);
   pushT=setTimeout(()=>{ const s=S; if(!s) return;
     const last=s.cards.filter(c=>c.done==="bingo").reduce((a,c)=>Math.max(a,c.doneAt||0),0);
-    DB.doc("games/"+s.game+"/players/"+pid(s.name)).set({name:s.name,gen:s.gen,hos:s.bingos,presents:Math.floor(s.bingos/PER_PRESENT),hoAt:last,readyAt:PRE()?startAt():(s.readyAt||0)-(s.skew||0),pre:PRE(),free:s.free||0,open:open(s).length,tz:TZ,where:AB&&s.abroad?AB.place:"",flag:AB&&s.abroad?AB.flag:"",state:JSON.stringify(s),updatedAt:Date.now()},{merge:true}).catch(()=>{});
+    DB.doc("games/"+s.game+"/players/"+pid(s.name)).set({name:s.name,gen:s.gen,hos:s.bingos,presents:Math.floor(s.bingos/PER_PRESENT),hoAt:last,readyAt:PRE()?startAt():(s.readyAt||0)-(s.skew||0),pre:PRE(),free:(s.free||0)+(s.gift||0),open:open(s).length,tz:TZ,where:AB&&s.abroad?AB.place:"",flag:AB&&s.abroad?AB.flag:"",state:JSON.stringify(s),updatedAt:Date.now()},{merge:true}).catch(()=>{});
   },1200);
 }
 async function remoteState(name,game){
@@ -880,10 +905,28 @@ async function remoteState(name,game){
     return s&&s.v===1?s:null;
   }catch(e){ return null; }
 }
+/* The bonus collection holds bonus cards and gifts of free squares (type "free", to = one player's id, or "" for everyone). */
+const bonusCards = () => BONUS.filter(b=>b.type!=="free");
+const gifts = () => BONUS.filter(b=>b.type==="free").sort((a,b)=>a.at-b.at);
+const giftN = b => Math.max(1,Math.min(5,Math.floor(+b.n)||1));
+function applyGifts(){
+  if(!S||!S.game||S.game!==GAMEID||ENDED()) return;
+  const me=pid(S.name), got=S.gifts||[];
+  const fresh=gifts().filter(b=>!got.includes(b.id)&&(b.to?b.to===me:b.at>(S.joined||S.start)));
+  if(!fresh.length) return;
+  if(!$("ov").hidden){ setTimeout(applyGifts,3000); return; }
+  const n=fresh.reduce((a,b)=>a+giftN(b),0), last=fresh[fresh.length-1], note=fresh.map(b=>b.note).filter(Boolean).pop();
+  S.gifts=got.concat(fresh.map(b=>b.id)); S.gift=(S.gift||0)+n; save(); if(screen==="game") render();
+  dialog(`<h2>Free square${n===1?'':'s'}! ⭐</h2><p>${esc(last.from||"The host")} gave ${fresh.every(b=>!b.to)?"everyone":"you"} ${sqs(n)}.</p>${note?`<p style="color:var(--gold)">“${esc(note)}”</p>`:''}
+    <p style="font-size:16px">${PRE()?"Use "+(n===1?"it":"them")+" once the cards start":"Use "+(n===1?"it":"them")+" on any square you want"}, 1 per card.</p>
+    <div class="btns"><button class="gold" id="ok" type="button">Ho-ray!</button></div>`,()=>{$("ok").onclick=close;});
+  confetti(40);
+}
 function applyBonus(){
+  applyGifts();
   if(!S||!BONUS.length||ENDED()||PRE()||!S.cards.length) return;
   S.bonus=S.bonus||[];
-  const fresh=BONUS.filter(b=>b.at>S.start&&!S.bonus.includes(b.id)).sort((a,b)=>a.at-b.at);
+  const fresh=bonusCards().filter(b=>b.at>S.start&&!S.bonus.includes(b.id)).sort((a,b)=>a.at-b.at);
   if(!fresh.length||pool().length<24) return;
   if(!$("ov").hidden){ setTimeout(applyBonus,3000); return; }
   const now=nowT(); let k=null;
@@ -1216,8 +1259,9 @@ const startAt = () => { const y=new Date((GAMEDOC&&GAMEDOC.createdAt)||Date.now(
 const PRE = () => !!(GAMEDOC&&GAMEDOC.pre===true&&!ENDED()&&nowT()<startAt());
 /* Free squares: at most 1 per card. 2 unlock when the cards start, and each Ho unlocks 1 more. */
 const FREE_START = 2;
-const freeLeft = () => S?Math.max(0,Math.min(S.free||0,FREE_START+(S.bingos||0))-(S.freeUsed||0)):0;
-const freeLocked = () => S?Math.max(0,(S.free||0)-(S.freeUsed||0)-freeLeft()):0;
+/* Squares the host gives (S.gift) are never locked and don't count toward the pregame's limit. */
+const freeLeft = () => S?Math.max(0,Math.min(S.free||0,FREE_START+(S.bingos||0))+(S.gift||0)-(S.freeUsed||0)):0;
+const freeLocked = () => S?Math.max(0,(S.free||0)+(S.gift||0)-(S.freeUsed||0)-freeLeft()):0;
 function ensureCards(){
   if(!S||ENDED()) return null;
   if(S.game&&online&&!GAMEDOC&&Date.now()-gameWait<5000){ if(!waitT) waitT=setTimeout(()=>{waitT=null;if(screen==="game")render();},5100); return "wait"; }
@@ -1276,7 +1320,7 @@ function renderPre(){
     tq=`<p class="tq">${esc(triv.q)}</p><p class="tres ${ok?'ok':'no'}">${ok?'Correct!':'Nope.'} ${ok?'':`It's “${esc(ans)}”.`}${triv.earned?' You earned a free square! ⭐':''}</p><button class="gold" id="tnext" type="button">Next question</button>`; }
   app.innerHTML=`
     <div class="stats">
-      <div class="stat"><b>${S.free||0}</b><span>free squares</span></div>
+      <div class="stat"><b>${(S.free||0)+(S.gift||0)}</b><span>free squares</span></div>
       <div class="stat"><b>${right}</b><span>trivia right</span></div>
       <div class="stat"><b>${(S.cdone||[]).length}</b><span>challenges</span></div>
     </div>
@@ -1377,7 +1421,7 @@ window.addEventListener("hashchange",()=>{if(location.hash==="#admin")go("admin"
 window.__bingo={get S(){return S},showSticker,advance,layout,ITEMS,get LIST(){return LIST},get online(){return online},get ADMIN(){return ADMIN}};
 start();
 /* ---------- Updates: when a new version is published, reload (progress is saved on the phone and online) ---------- */
-const APP_VERSION = "2026-12-23.1";
+const APP_VERSION = "2026-12-24.2";
 let updating=false;
 async function checkUpdate(){
   if(updating||location.protocol!=="https:") return;
