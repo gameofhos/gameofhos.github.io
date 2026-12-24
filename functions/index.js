@@ -1,7 +1,7 @@
 /* Instant notifications for The Game of Ho's (Firebase Cloud Functions).
    - Someone gets a Ho, opens a present, or sings a ♪ square: everyone else gets a ping.
    - The host sends a bonus card or free squares: everyone (or the one player who got them) gets a ping.
-   - Top of every hour: players whose next card is ready get a nudge.
+   - Top of every hour: players whose next card is ready get a nudge. In the pregame, players with new trivia get one.
    No pings 10 PM to 8 AM in each player's own time zone. */
 const {initializeApp} = require("firebase-admin/app");
 const {getFirestore} = require("firebase-admin/firestore");
@@ -142,18 +142,38 @@ exports.onGameEnd = onDocumentUpdated("games/{g}", async ev => {
   await send(db, getMessaging(), await gameTokens(db, g), "Game over! 🎄", body, "end");
 });
 
-/* Top of the hour: nudge players whose next card is ready (once per card), in games still running. */
+/* Pregame trivia. Keep these in step with pregame.js (perHour, number of questions), abroad.js (triviaPerHour)
+   and triviaReleased() in index.html: a batch at the top of each hour from when the game was started, 8 AM to 10 PM local. */
+const TRIVIA = {total: 30, perHour: 3, perHourAbroad: 10};
+/* How many new questions this player gets in the hour that t falls in (0 = none). */
+function triviaBatch(createdAt, tz, abroad, t) {
+  const HOUR = 3600e3, floor = x => Math.floor(x / HOUR) * HOUR;
+  const per = abroad ? TRIVIA.perHourAbroad : TRIVIA.perHour, top = floor(t);
+  if (!createdAt || quiet(tz, top) || floor(createdAt) >= top) return 0;
+  let before = 0;
+  for (let h = floor(createdAt); h < top; h += HOUR) if (!quiet(tz, h)) before += per;
+  return Math.max(0, Math.min(per, TRIVIA.total - before));
+}
+
+/* Top of the hour: nudge players whose next card is ready (once per card) or who have new trivia, in games still running. */
 exports.hourly = onSchedule({schedule: "0 * * * *", timeZone: "America/Chicago"}, async () => {
   const db = getFirestore(), now = Date.now() + 60e3;  // a minute of slack for the clock
   const games = (await db.collection("games").where("endedAt", "==", null).get()).docs
     .filter(d => now - (d.data().createdAt || 0) < 7 * 24 * 3600e3);
-  for (const gd of games) await hourlyGame(db, gd.id, now);
+  for (const gd of games) await hourlyGame(db, gd.id, now, gd.data());
 });
-async function hourlyGame(db, g, now) {
+async function hourlyGame(db, g, now, game) {
   const tokens = await gameTokens(db, g), byPid = {};
   for (const t of tokens) (byPid[t.pid] = byPid[t.pid] || []).push(t);
   for (const d of (await db.collection(`games/${g}/players`).get()).docs) {
     const p = d.data(), list = byPid[d.id];
+    if (list && game.pre === true && p.pre && p.readyAt > now) {  // still in the pregame: readyAt is when the cards start
+      const n = triviaBatch(game.createdAt, p.tz, !!p.where, now), hour = Math.floor(now / 3600e3);
+      if (!n || p.notifiedTrivia === hour || now - (p.updatedAt || 0) > STALE) continue;
+      await send(db, getMessaging(), list, "New Christmas trivia! 🎄", `${n} new question${n === 1 ? " is" : "s are"} out. Get 3 right to earn a free square.`, "trivia");
+      await d.ref.update({notifiedTrivia: hour});
+      continue;
+    }
     if (!list || !p.readyAt || p.readyAt > now || p.notifiedReady === p.readyAt) continue;
     if (now - (p.updatedAt || 0) > STALE || quiet(p.tz, now)) continue;
     const first = !(p.open || 0) && !(p.hos || 0) && p.pre;  // the pregame just ended at 8 AM their time
@@ -165,4 +185,4 @@ async function hourlyGame(db, g, now) {
   }
 }
 
-exports._test = {words, quiet, giftWords};
+exports._test = {words, quiet, giftWords, triviaBatch, hourlyGame};
