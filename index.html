@@ -55,6 +55,10 @@ main{max-width:620px;margin:0 auto;padding:14px max(10px,env(safe-area-inset-rig
 .tools{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:22px}
 .ghost{background:transparent;color:var(--snow);border:2px solid #ffffff44}
 .gold{background:var(--gold);color:var(--cardink);box-shadow:0 4px 0 var(--gold2)}
+.hold{position:relative;overflow:hidden;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.hold::before{content:"";position:absolute;inset:0;background:var(--red);transform:scaleX(0);transform-origin:left;transition:transform .2s}
+.hold.on::before{transform:scaleX(1);transition:transform 2s linear}
+.hold span{position:relative;pointer-events:none}
 .redb{background:var(--red);color:var(--snow);box-shadow:0 4px 0 var(--red2)}
 .history{margin-top:18px;text-align:center;color:var(--muted);font-size:14px}
 .history .chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:6px}
@@ -643,7 +647,7 @@ function renderAdmin(){
   else {
     if(boss&&inGame){
       body+=`<h3>Game ${esc(S.game)}${ENDED()?' (ended)':''}</h3>`;
-      if(PRE()) body+=`<p><b>Pregame is on.</b> Everyone is earning free squares. The cards start on their own at 8 AM on Christmas Day, on each phone's clock. To start them early for everyone (for testing, say), use the button.</p><button class="ghost" id="akick" type="button">Start the cards now</button>`;
+      if(PRE()) body+=`<p><b>Pregame is on.</b> Everyone is earning free squares. The cards start on their own at 8 AM on Christmas Day, on each phone's clock. To start them early for everyone (for testing, say), press and hold the button for 2 seconds.</p><button class="ghost hold" id="akick" type="button"><span>Hold to start the cards now</span></button>`;
       if(!ENDED()) body+=`<button class="ghost" id="ainv" type="button">Invite players</button>
         <form id="bf"><label for="bn">Note with the bonus card (optional)<input type="text" id="bn" maxlength="80" placeholder="Merry Christmas!"></label>
         <button class="gold" type="submit">Send everyone a bonus card</button><div class="msg" id="bmsg" role="status"></div></form>
@@ -668,7 +672,7 @@ function renderAdmin(){
   }
   $("app").innerHTML=`<div class="ed"><h2>${ADMIN?'Admin':host?'Host':'Host or admin'}</h2>${body}</div>`;
   if($("ainv")) $("ainv").onclick=()=>showInvite(false);
-  if($("akick")) $("akick").onclick=kickOff;
+  if($("akick")) holdButton($("akick"),kickOff);
   if($("endg")) $("endg").onclick=()=>dialog(`<h2>End the game?</h2><p>Everyone's cards lock and the final standings show. This can't be undone.</p>
     <div class="btns"><button class="gold" id="yes" type="button">End the game</button><button class="ghost" id="no" type="button">Keep playing</button></div>`,
     ()=>{$("no").onclick=close;$("yes").onclick=()=>{close();gdoc().update({endedAt:Date.now(),endedBy:S.name}).catch(()=>alertMsg("That didn't work. Try again."));};});
@@ -819,7 +823,9 @@ function standings(n){
   if(!rows.length) return '';
   return `<ol class="board">${rows.map((r,i)=>`<li><span class="rk">${i+1}</span><span class="nm">${esc(r.name)}${r.flag?" "+esc(r.flag):""}</span><span class="sc"><b>${r.hos||0}</b> Ho${r.hos===1?'':"'s"}</span></li>`).join('')}</ol>`;
 }
+let holding=false;  // a hold-down button is being pressed
 function refresh(){
+  if(holding) return;  // redrawing would swap out the button under the finger; it refreshes on release
   renderNav();
   if(screen==="game"){ if(!S||$("ov").hidden) render(); }
   else if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest("#app form")){ if(screen==="list") fillList(); }
@@ -1402,17 +1408,34 @@ function pickChallenges(){
   for(let a=left.length-1;a>0;a--){const b=Math.floor(Math.random()*(a+1));[left[a],left[b]]=[left[b],left[a]];}
   chalPick=left.slice(0,3);
 }
+/* A button that only works when it's held down for HOLD_MS, so a stray tap does nothing. */
+const HOLD_MS = 2000;
+/* Lifting the finger after a full hold can count as a tap on whatever just opened, so ignore that one. */
+function eatRelease(){
+  const eat=e=>{ if(e.detail){ e.stopPropagation(); e.preventDefault(); } };
+  const done=()=>{ document.removeEventListener("click",eat,true); document.removeEventListener("pointerdown",done,true); };
+  document.addEventListener("click",eat,true);
+  document.addEventListener("pointerdown",done,true);  // the next real tap always works
+}
+function holdButton(b,fn){
+  let t=null;
+  const stop=()=>{ if(t===null) return; clearTimeout(t); t=null; holding=false; b.classList.remove("on"); refresh(); };
+  const begin=()=>{ if(t!==null) return; holding=true; b.classList.add("on"); t=setTimeout(()=>{const there=b.isConnected;stop();if(there){eatRelease();fn();}},HOLD_MS); };
+  b.onpointerdown=e=>{ if(e.isPrimary&&e.button===0) begin(); };
+  b.onpointerup=b.onpointercancel=b.onpointerleave=stop;
+  b.onclick=e=>{ if(e.detail===0) fn(); };  // keyboards and screen readers can't hold; fn still asks first
+  b.oncontextmenu=e=>e.preventDefault();
+}
 function kickOff(){
   dialog(`<h2>Start the cards now?</h2><p>The pregame ends for everyone, their first card opens and everyone gets a ping.</p>
     <div class="btns"><button class="gold" id="yes" type="button">Start the cards</button><button class="ghost" id="no" type="button">Not yet</button></div>`,
-    ()=>{$("no").onclick=close;$("yes").onclick=()=>{close();gdoc().update({pre:false,startsAt:Date.now()}).then(()=>{if(screen!=="game")go("game");confetti(120);}).catch(()=>alertMsg("That didn't work. Try again."));};});
+    ()=>{setTimeout(()=>$("no")&&$("no").focus());$("no").onclick=close;$("yes").onclick=()=>{close();gdoc().update({pre:false,startsAt:Date.now()}).then(()=>{if(screen!=="game")go("game");confetti(120);}).catch(()=>alertMsg("That didn't work. Try again."));};});
 }
 function renderPre(){
   const app=$("app"); $("who").textContent=S.name+"'s pregame";
   if(!triv||S.tdone&&S.tdone.includes(triv.i)&&triv.pick==null) nextTrivia();
   if(!chalPick||chalPick.some(i=>(S.cdone||[]).includes(i))) pickChallenges();
   const full=(S.free||0)>=PG.freeMax, right=S.tright||0, toNext=PG.triviaPerFree-right%PG.triviaPerFree;
-  const host=ISHOST()||ADMIN;
   let tq;
   if(!triv&&triviaReleased()<PG.trivia.length){ nextTrivia(); }
   const nta=nextTriviaAt();
@@ -1428,7 +1451,6 @@ function renderPre(){
     </div>
     ${S.game?`<div class="gbar">Game <b>${esc(S.game)}</b>${GAMEDOC&&GAMEDOC.hostName?` · hosted by ${esc(GAMEDOC.hostName)}`:''} <button class="ghost" id="inv" type="button">Invite</button></div>`:''}
     <div class="cdown"><span>The cards start in</span><b>${esc(untilText(startAt()))}</b><small>Christmas morning at ${esc(clock(startAt()))}, your time</small></div>
-    ${host?`<div class="tools"><button class="gold" id="kick" type="button">${ISHOST()?"Host":"Admin"}: start the cards now</button></div>`:''}
     <section class="pgbox"><h3>Christmas trivia</h3><p class="pgsub">${perHr()} new questions every hour${nta?`. Next batch at ${esc(dayClock(nta))}`:''}.${triv&&!full&&triv.pick==null?` ${toNext} more right for your next free square.`:''}</p>${tq}</section>
     <div class="next"><b>It's the pregame!</b> The cards start at <b>8 AM on Christmas morning</b>, your time (${esc(dayClock(startAt()))}). Until then, earn free squares: 1 for each challenge, and 1 for every ${PG.triviaPerFree} trivia answers you get right (up to ${PG.freeMax}). Use them on any square once the cards start, 1 per card.${full?'<br><b>You maxed out your free squares!</b> Keep playing for bragging rights.':''}</div>
     ${pushBanner()}
@@ -1442,7 +1464,7 @@ function renderPre(){
     </div>
     ${AB?`<div class="tools"><button class="ghost" id="abt" type="button">${S.abroad?`${AB.flag} Playing from ${esc(AB.place)}: on`:`Playing from ${esc(AB.place)}? ${AB.flag}`}</button></div>`:''}`;
   if($("pushon"))$("pushon").onclick=turnOnPush; bindInstall();
-  if($("kick"))$("kick").onclick=kickOff; if($("howp"))$("howp").onclick=()=>showReel(0);
+  if($("howp"))$("howp").onclick=()=>showReel(0);
   if($("inv"))$("inv").onclick=()=>showInvite(false);
   if($("taunt"))$("taunt").onclick=showTaunts;
   $("swap").onclick=()=>{S=null;view=null;listenGame(null);render();};
@@ -1525,7 +1547,7 @@ window.addEventListener("hashchange",()=>{if(location.hash==="#admin")go("admin"
 window.__bingo={get S(){return S},showSticker,advance,layout,ITEMS,get LIST(){return LIST},get online(){return online},get ADMIN(){return ADMIN}};
 start();
 /* ---------- Updates: when a new version is published, reload (progress is saved on the phone and online) ---------- */
-const APP_VERSION = "2026-12-24.2";
+const APP_VERSION = "2026-12-24.3";
 let updating=false;
 async function checkUpdate(){
   if(updating||location.protocol!=="https:") return;
