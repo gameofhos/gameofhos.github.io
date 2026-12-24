@@ -696,9 +696,14 @@ async function createGame(hostName){
   return null;
 }
 const joinUrl = () => location.origin+location.pathname+"?join="+(S&&S.game);
+/* Texts can't carry formatting, so bold letters are swapped for Unicode's bold sans-serif ones */
+const boldText = t => t.replace(/[A-Za-z]/g,c=>String.fromCodePoint(c.charCodeAt(0)+(c<"a"?0x1D5D4-65:0x1D5EE-97)));
 function inviteText(){
   const c=S.game;
   return `🎄 Join my Game of Ho's!
+
+📲 ${boldText("You can add this as an app on your phone! Follow the instructions:")}
+
 1. Open ${joinUrl()}
 2. Add it to your Home Screen:
 • iPhone Safari: ⋯ (bottom right) > Share > Add to Home Screen
@@ -1370,7 +1375,7 @@ window.addEventListener("hashchange",()=>{if(location.hash==="#admin")go("admin"
 window.__bingo={get S(){return S},showSticker,advance,layout,ITEMS,get LIST(){return LIST},get online(){return online},get ADMIN(){return ADMIN}};
 start();
 /* ---------- Updates: when a new version is published, reload (progress is saved on the phone and online) ---------- */
-const APP_VERSION = "2026-12-19.1";
+const APP_VERSION = "2026-12-23.1";
 let updating=false;
 async function checkUpdate(){
   if(updating||location.protocol!=="https:") return;
