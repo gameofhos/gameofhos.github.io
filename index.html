@@ -128,7 +128,7 @@ main{max-width:620px;margin:0 auto;padding:14px max(10px,env(safe-area-inset-rig
 .pgbox{background:#0003;border-radius:16px;padding:14px;margin:12px 0}.pgbox h3{margin:0 0 4px;color:var(--gold)}.pgsub{font-size:15px;color:var(--muted);margin:0 0 8px}
 .tq{font-weight:800;font-size:18px;margin:6px 0 10px}.topts{display:grid;grid-template-columns:1fr 1fr;gap:8px}.topts button{padding:10px 8px;line-height:1.2}.tres{font-weight:800}.tres.ok{color:#7be39b}.tres.no{color:#ff9a9a}
 .chal{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid #ffffff1a}.chal button{flex:0 0 auto}
-.sq.fr::after{content:"⭐";font-size:13px}.sq.tu::after{content:"⏰ free";font-size:11px;white-space:nowrap}.sq.nw{outline:3px solid var(--gold);outline-offset:-3px}.sq.pick{outline:3px dashed var(--gold);outline-offset:-3px}
+.sq.fr::after{content:"⭐";font-size:13px}.sq.tu::after{content:"⏰ free";font-size:11px;white-space:nowrap}.sq.nw{outline:3px solid var(--gold);outline-offset:-3px}.sq.best{background:#1f7a46;color:#fff}.sq.best .n{color:#fff}.sq.pick{outline:3px dashed var(--gold);outline-offset:-3px}
 .pep{text-align:center;color:var(--gold);font-weight:800;font-style:italic;font-size:18px;margin:10px 4px 4px}
 .gcrow{display:flex;gap:8px;align-items:stretch}.gcrow input{flex:1;min-width:0}.gcrow button{flex:0 0 auto;padding:8px 12px}
 .jland h2{text-align:center;margin:4px 0 12px}.jbox{background:#0003;border-radius:16px;padding:14px;margin:12px 0;text-align:center}.jbox h3{margin:0 0 6px}.jbox p{margin:6px 0}.jbox button{width:100%;margin-top:8px}
@@ -401,7 +401,7 @@ async function begin(name,gen,game,tryRemote){
 }
 function fresh2(name,gen,game){
   const now=Date.now();
-  const s={v:1,name,gen,game,start:now,readyAt:nextReady(now),next:1,bingos:0,seen:0,cards:[]};
+  const s={v:1,name,gen,game,start:now,joined:now,readyAt:nextReady(now),next:1,bingos:0,seen:0,cards:[]};
   if(AB&&START_ABROAD) s.abroad=1;
   return s;  /* the first card is dealt by ensureCards, once we know the game isn't in its pregame */
 }
@@ -493,7 +493,7 @@ function render(){
   const retired=done.filter(x=>x.done==="retired").length;
   const presents=Math.floor(S.bingos/PER_PRESENT), toGo=PER_PRESENT-S.bingos%PER_PRESENT;
   $("who").textContent=S.name+"'s cards";
-  const over=ENDED();
+  const over=ENDED(), best=!over&&c&&!c.done?bestFree(c):null;
   const rdy=ready()&&pool().length>=24, full=op.length>=MAX_OPEN;
   const nextTxt = rdy && !full
     ? `<b>Your hourly card is ready!</b><br><button class="gold" id="opn" type="button" style="margin-top:8px">Open my new card</button>`
@@ -512,7 +512,7 @@ function render(){
       <div class="grid">${c.items.map((it,i)=>{
         if(!it) return `<div class="sq free">${STAR}FREE</div>`;
         const txt=it.q?`“${it.t}”`:it.t;
-        return `<button class="sq${it.s?' sing':''}${c.m[i]?' on':''}${c.m[i]&&(c.fm||[]).includes(i)?' fr':''}${c.m[i]&&(c.tu||[]).includes(i)?' tu':''}${freeMode&&!c.m[i]&&!c.done&&!(c.fm||[]).length?' pick':''}${wl.includes(i)?' win':''}${!c.done&&!c.m[i]&&(c.nw||[]).includes(i)?' nw':''}" data-i="${i}" aria-pressed="${!!c.m[i]}"${c.done||over?' disabled':''}><span>${it.s?'<span class="n">♪ </span>':''}${esc(txt)}</span></button>`;
+        return `<button class="sq${it.s?' sing':''}${c.m[i]?' on':''}${c.m[i]&&(c.fm||[]).includes(i)?' fr':''}${c.m[i]&&(c.tu||[]).includes(i)?' tu':''}${freeMode&&!c.m[i]&&!c.done&&canFree(c)?(best&&best.k===c.k&&best.i===i?' pick best':' pick'):''}${wl.includes(i)?' win':''}${!c.done&&!c.m[i]&&(c.nw||[]).includes(i)?' nw':''}" data-i="${i}" aria-pressed="${!!c.m[i]}"${c.done||over?' disabled':''}><span>${it.s?'<span class="n">♪ </span>':''}${esc(txt)}</span></button>`;
       }).join('')}</div>
     </section>
     ${rdy&&full&&!c.done?`<div class="tools"><button class="redb" id="swp" type="button">Swap out card ${c.k} for a new card</button></div>`:''}`;
@@ -527,7 +527,7 @@ function render(){
     ${!over&&S.toShare&&$("ov").hidden?`<div class="next inst"><b>Share your ${S.toShare.type==="present"?"Ho Ho Ho":S.toShare.n===2?"Ho Ho":"Ho"} with the group?</b><br><button class="gold" id="shnow" type="button" style="margin-top:8px">Share my Ho</button> <button class="ghost" id="shno" type="button" style="margin-top:8px">No thanks</button></div>`:''}
     ${over?'':newsBox()}
     ${over?'':`<div class="next">${nextTxt}</div>`}
-    ${!over&&c&&!c.done&&(freeLeft()||freeLocked())?`<div class="next inst freebar">${!freeLeft()?`⭐ ${freeLocked()} free square${freeLocked()===1?'':'s'} locked. Each Ho unlocks one.`:(c.fm||[]).length?`⭐ You have <b>${freeLeft()} free square${freeLeft()===1?'':'s'}</b>. You already used one on this card. Switch to another card to use the next one.`:freeMode?`<b>Tap any open square</b> to mark it for free.<br><button class="ghost" id="cxf" type="button" style="margin-top:8px">Cancel</button>`:`⭐ You have <b>${freeLeft()} free square${freeLeft()===1?'':'s'}</b> from the pregame${freeLocked()?` (${freeLocked()} more locked until your next Ho)`:''}. 1 per card.<br><button class="gold" id="usef" type="button" style="margin-top:8px">Use a free square on this card</button>`}</div>`:''}
+    ${!over&&c&&!c.done?freeBar(c,best):''}
     ${over?'':pushBanner()}
     ${over?'':pepLine(op,now)}
     ${card}
@@ -552,7 +552,7 @@ function render(){
   if($("inv"))$("inv").onclick=()=>showInvite(false);
   if($("again"))$("again").onclick=()=>{S=null;view=null;store.put(LAST,JSON.stringify({name:store.get(LAST).name,gen:0,game:""}));listenGame(null);render();};
   if($("howp"))$("howp").onclick=()=>showReel(0);
-  if($("usef"))$("usef").onclick=()=>{freeMode=true;render();}; if($("cxf"))$("cxf").onclick=()=>{freeMode=false;render();};
+  if($("usef"))$("usef").onclick=()=>{freeMode=true;render();}; if($("cxf"))$("cxf").onclick=()=>{freeMode=false;render();}; if($("gob"))$("gob").onclick=()=>{view=best.k;freeMode=true;render();$("crd").scrollIntoView({block:"nearest"});};
   if($("opn"))$("opn").onclick=openHourly; if($("swp"))$("swp").onclick=()=>askSwap(c.k); if($("skip"))$("skip").onclick=()=>{S.skew=(S.skew||0)+HOUR;save();tickNow();}; if($("skipc"))$("skipc").onclick=()=>{S.skew=(S.skew||0)+Math.max(0,S.readyAt-nowT());save();tickNow();}; $("swap").onclick=()=>{S=null;view=null;listenGame(null);render();};
   if($("abt"))$("abt").onclick=()=>dialog(`<h2>${AB.flag} Playing from ${esc(AB.place)}</h2><p>${S.abroad?`Your new cards have ${esc(AB.place)} squares instead of US TV and football. Turn this off to go back to the home squares.`:`Turn this on if you're in ${esc(AB.place)}. Your new cards will swap US TV and football for squares about your day there, and everyone's pings will say where you are.`}</p><p style="font-size:16px">Cards you already have stay the same.</p>
     <div class="btns"><button class="gold" id="yes" type="button">${S.abroad?"Turn it off":"Turn it on"}</button><button class="ghost" id="no" type="button">Cancel</button></div>`,()=>{$("no").onclick=close;$("yes").onclick=()=>{if(S.abroad)delete S.abroad;else S.abroad=1;save();close();render();};});
@@ -647,7 +647,8 @@ function renderAdmin(){
       if(!ENDED()) body+=`<button class="ghost" id="ainv" type="button">Invite players</button>
         <form id="bf"><label for="bn">Note with the bonus card (optional)<input type="text" id="bn" maxlength="80" placeholder="Merry Christmas!"></label>
         <button class="gold" type="submit">Send everyone a bonus card</button><div class="msg" id="bmsg" role="status"></div></form>
-        <p>${BONUS.length} bonus card${BONUS.length===1?'':'s'} sent in this game. Players who join later don't get earlier ones.</p>
+        <p>${bonusCards().length} bonus card${bonusCards().length===1?'':'s'} sent in this game. Players who join later don't get earlier ones.</p>
+        ${giftForm()}
         ${HOSTPIN?`<p>Host PIN: <b>${esc(HOSTPIN)}</b>. Use it to host from another phone (tap the title 5 times there).</p>`:''}
         <button class="redb" id="endg" type="button">End the game</button>`;
     } else if(inGame&&!boss){
@@ -682,8 +683,32 @@ function renderAdmin(){
     catch(err){ $("cmsg2").textContent="That code didn't work."; }};
   if($("sf2")) $("sf2").onsubmit=e=>{e.preventDefault();const c=$("sc").value.trim();if(c.length<4){$("smsg2").textContent="Use at least 4 characters.";return;}
     DB.doc("meta/code").set({code:c,at:Date.now()}).then(()=>{$("smsg2").textContent="Saved. Tap the game's title 5 times on any phone to enter it.";$("sc").value="";}).catch(()=>{$("smsg2").textContent="That didn't save.";});};
+  bindGiftForm();
   if($("bf")) $("bf").onsubmit=e=>{e.preventDefault();const b=e.target.querySelector("button");b.disabled=true;
     gdoc().collection("bonus").add({at:Date.now(),note:$("bn").value.trim(),from:S.name}).then(()=>{$("bmsg").textContent="Sent! Everyone's game gets a bonus card.";$("bn").value="";}).catch(()=>{$("bmsg").textContent="That didn't send. Try again.";}).finally(()=>b.disabled=false);};
+}
+/* Host tab: give free squares to everyone or to one player. The choices live in GF because this screen redraws whenever a player's game changes. */
+const GF={to:"",n:1,note:"",msg:""};
+const sqs = n => `${n} free square${n===1?'':'s'}`;
+function giftForm(){
+  const ps=BOARD.slice().sort((a,b)=>a.name.localeCompare(b.name)), given=gifts();
+  return `<form id="ff"><div class="two"><label for="fto">Give free squares to<select id="fto"><option value="">Everyone</option>${ps.map(p=>`<option value="${esc(p.id)}"${GF.to===p.id?' selected':''}>${esc(p.name)}</option>`).join('')}</select></label>
+    <label for="fn">How many<select id="fn">${[1,2,3,4,5].map(n=>`<option${GF.n===n?' selected':''}>${n}</option>`).join('')}</select></label></div>
+    <label for="fnote">Note (optional)<input type="text" id="fnote" maxlength="80" placeholder="For being on the nice list" value="${esc(GF.note)}"></label>
+    <button class="gold" type="submit">${esc(giftLabel())}</button><div class="msg" id="fmsg" role="status">${esc(GF.msg)}</div></form>
+    <p>These are ready to use right away, and a player can use as many as they like on one card. A free square marks that item on every open card that has it.${given.length?` Given so far: ${given.slice(-6).reverse().map(b=>`${esc(b.to?b.toName||b.to:"Everyone")} (${giftN(b)})`).join(", ")}${given.length>6?" and more":""}.`:''}</p>`;
+}
+function giftName(){ const p=BOARD.find(x=>x.id===GF.to); return p?p.name:GF.to; }
+function giftLabel(){ return `Give ${GF.to?giftName():"everyone"} ${sqs(GF.n)}`; }
+function bindGiftForm(){
+  const f=$("ff"); if(!f) return; const b=f.querySelector("button");
+  const upd=()=>{GF.to=$("fto").value;GF.n=+$("fn").value;GF.note=$("fnote").value;GF.msg="";$("fmsg").textContent="";b.textContent=giftLabel();};
+  $("fto").onchange=$("fn").onchange=$("fnote").oninput=upd;
+  f.onsubmit=e=>{ e.preventDefault(); if(b.disabled) return; b.disabled=true;
+    const to=GF.to, toName=to?giftName():"", n=GF.n;
+    const say=(m,ok)=>{ GF.msg=m; if(ok){GF.to="";GF.n=1;GF.note="";} if(document.activeElement&&document.activeElement.closest("#ff")) document.activeElement.blur(); if(screen==="admin") render(); };
+    gdoc().collection("bonus").add({type:"free",to,toName,n,at:Date.now(),note:GF.note.trim(),from:S.name})
+      .then(()=>say(`Sent! ${to?toName+" gets":"Everyone gets"} ${sqs(n)}.`,true)).catch(()=>say("That didn't send. Try again.")); };
 }
 function alertMsg(t){ dialog(`<p>${esc(t)}</p><div class="btns"><button class="gold" id="no" type="button">OK</button></div>`,()=>{$("no").onclick=close;}); }
 async function checkAdmin(){ try{ await DB.doc("meta/admin").get(); ADMIN=true; }catch(e){ ADMIN=false; } }
@@ -724,7 +749,7 @@ function listenGame(code,force){
   const g=DB.collection("games").doc(code);
   unsubG.push(g.onSnapshot(d=>{const was=ENDED();GAMEDOC=d.exists?d.data():null;if(ISHOST()&&HOSTPIN==null)loadPin();if(ENDED()!==was)close();refresh();},()=>{}));
   unsubG.push(g.collection("players").onSnapshot(q=>{BOARD=q.docs.map(d=>{const x=d.data();return {id:d.id,name:x.name||d.id,flag:x.flag||"",free:x.free||0,hos:x.hos||0,presents:x.presents||0,at:x.hoAt||0};});refresh();},()=>{}));
-  unsubG.push(g.collection("bonus").onSnapshot(q=>{BONUS=q.docs.filter(d=>!d.metadata.hasPendingWrites).map(d=>Object.assign({id:d.id},d.data())).filter(d=>typeof d.at==="number");applyBonus();refresh();},()=>{}));
+  unsubG.push(g.collection("bonus").onSnapshot({includeMetadataChanges:true},q=>{BONUS=q.docs.filter(d=>!d.metadata.hasPendingWrites).map(d=>Object.assign({id:d.id},d.data())).filter(d=>typeof d.at==="number");applyBonus();refresh();},()=>{}));
   g.collection("hosts").doc(ME.uid).get().then(d=>{if(d.exists){HOSTOK=true;loadPin();refresh();}}).catch(()=>{});
 }
 function loadPin(){ if(GAMEID) DB.doc("games/"+GAMEID+"/private/host").get().then(d=>{if(d.exists){HOSTPIN=d.data().pin;refresh();}}).catch(()=>{}); }
@@ -783,7 +808,7 @@ function showInvite(isNew){
       <a class="ghost btnlink" id="isms" href="${esc(sms)}">Text it</a><button class="ghost" id="icpy" type="button">Copy</button></div>
     <p id="imsg" role="status" style="font-size:16px;min-height:1.2em"></p>
     <details class="ipre"><summary>See the message</summary><pre>${esc(msg)}</pre></details>
-    ${isNew?'<p style="font-size:16px">You\'re the host. The Host tab lets you send bonus cards and end the game.</p>':''}
+    ${isNew?'<p style="font-size:16px">You\'re the host. The Host tab lets you send bonus cards, give free squares and end the game.</p>':''}
     <button class="small" id="no" type="button">${isNew?"Let's play":"Done"}</button>`,
     ()=>{$("no").onclick=close;
       if($("ishr"))$("ishr").onclick=()=>navigator.share(withPic?{files:[inviteFile],text:msg}:{title:"The Game of Ho's",text:msg}).catch(e=>{if(withPic&&e&&e.name!=="AbortError")navigator.share({text:msg}).catch(()=>{});});
@@ -924,7 +949,7 @@ function backup(){
   clearTimeout(pushT);
   pushT=setTimeout(()=>{ const s=S; if(!s) return;
     const last=s.cards.filter(c=>c.done==="bingo").reduce((a,c)=>Math.max(a,c.doneAt||0),0);
-    DB.doc("games/"+s.game+"/players/"+pid(s.name)).set({name:s.name,gen:s.gen,hos:s.bingos,presents:Math.floor(s.bingos/PER_PRESENT),hoAt:last,readyAt:PRE()?startAt():(s.readyAt||0)-(s.skew||0),pre:PRE(),free:s.free||0,open:open(s).length,tz:TZ,where:AB&&s.abroad?AB.place:"",flag:AB&&s.abroad?AB.flag:"",state:JSON.stringify(s),updatedAt:Date.now()},{merge:true}).catch(()=>{});
+    DB.doc("games/"+s.game+"/players/"+pid(s.name)).set({name:s.name,gen:s.gen,hos:s.bingos,presents:Math.floor(s.bingos/PER_PRESENT),hoAt:last,readyAt:PRE()?startAt():(s.readyAt||0)-(s.skew||0),pre:PRE(),free:(s.free||0)+(s.gift||0),open:open(s).length,tz:TZ,where:AB&&s.abroad?AB.place:"",flag:AB&&s.abroad?AB.flag:"",state:JSON.stringify(s),updatedAt:Date.now()},{merge:true}).catch(()=>{});
   },1200);
 }
 async function remoteState(name,game){
@@ -936,10 +961,28 @@ async function remoteState(name,game){
     return s&&s.v===1?s:null;
   }catch(e){ return null; }
 }
+/* The bonus collection holds bonus cards and gifts of free squares (type "free", to = one player's id, or "" for everyone). */
+const bonusCards = () => BONUS.filter(b=>b.type!=="free");
+const gifts = () => BONUS.filter(b=>b.type==="free").sort((a,b)=>a.at-b.at);
+const giftN = b => Math.max(1,Math.min(5,Math.floor(+b.n)||1));
+function applyGifts(){
+  if(!S||!S.game||S.game!==GAMEID||ENDED()) return;
+  const me=pid(S.name), got=S.gifts||[];
+  const fresh=gifts().filter(b=>!got.includes(b.id)&&(b.to?b.to===me:b.at>(S.joined||S.start)));
+  if(!fresh.length) return;
+  if(!$("ov").hidden){ setTimeout(applyGifts,3000); return; }
+  const n=fresh.reduce((a,b)=>a+giftN(b),0), last=fresh[fresh.length-1], note=fresh.map(b=>b.note).filter(Boolean).pop();
+  S.gifts=got.concat(fresh.map(b=>b.id)); S.gift=(S.gift||0)+n; save(); if(screen==="game") render();
+  dialog(`<h2>Free square${n===1?'':'s'}! ⭐</h2><p>${esc(last.from||"The host")} gave ${fresh.every(b=>!b.to)?"everyone":"you"} ${sqs(n)}.</p>${note?`<p style="color:var(--gold)">“${esc(note)}”</p>`:''}
+    <p style="font-size:16px">${PRE()?"Use "+(n===1?"it":"them")+" once the cards start":"Use "+(n===1?"it":"them")+" on any square you want"}. ${n===1?"It works even on a card where you already used one":"You can put more than one on the same card"}.</p>
+    <div class="btns"><button class="gold" id="ok" type="button">Ho-ray!</button></div>`,()=>{$("ok").onclick=close;});
+  confetti(40);
+}
 function applyBonus(){
+  applyGifts();
   if(!S||!BONUS.length||ENDED()||PRE()||!S.cards.length) return;
   S.bonus=S.bonus||[];
-  const fresh=BONUS.filter(b=>b.at>S.start&&!S.bonus.includes(b.id)).sort((a,b)=>a.at-b.at);
+  const fresh=bonusCards().filter(b=>b.at>S.start&&!S.bonus.includes(b.id)).sort((a,b)=>a.at-b.at);
   if(!fresh.length||pool().length<24) return;
   if(!$("ov").hidden){ setTimeout(applyBonus,3000); return; }
   const now=nowT(); let k=null;
@@ -958,17 +1001,17 @@ function tap(i){
   const c=S.cards.find(x=>x.k===view); if(!c||c.done||ENDED()) return;
   const it=c.items[i];
   if(c.m[i]&&(c.tu||[]).includes(i)) return alertMsg("Time's up on this one, so it's a free square.");
-  if(c.m[i]&&(c.fm||[]).includes(i)){c.m[i]=0;c.fm=c.fm.filter(x=>x!==i);S.freeUsed=Math.max(0,(S.freeUsed||0)-1);save();render();return;}
+  if(c.m[i]&&(c.fm||[]).includes(i)) return takeBack(c,i);
   if(c.m[i]){open(S).forEach(o=>same(o,it.t).forEach(j=>{if(!(o.fm||[]).includes(j)&&!(o.tu||[]).includes(j))o.m[j]=0;}));save();render();return;}
-  if(freeMode){ if(!freeLeft()||(c.fm||[]).length){freeMode=false;render();return;} freeMode=false; c.fm=(c.fm||[]).concat(i); S.freeUsed=(S.freeUsed||0)+1; return mark(c,i,true); }
+  if(freeMode){ freeMode=false; if(!canFree(c)){render();return;} return useFree(c,i); }
   if(it.s) dialog(`<div class="song">♪ ${esc(it.t)} ♪</div><h2>Sing it!</h2><p>Sing it out loud, or be right there when someone else sings it, to claim this square!</p>
     <div class="btns"><button class="gold" id="yes" type="button">I sang it</button><button class="gold" id="heard" type="button">I was there when it was sung</button><button class="ghost" id="no" type="button">Not yet</button></div>`,
     ()=>{$("yes").onclick=()=>{close();const song=it.t;mark(c,i);S.sung=S.sung||[];if(!S.sung.includes(song)){S.sung.push(song);save();tell("sing",{song});}};$("heard").onclick=()=>{close();mark(c,i);};$("no").onclick=close;});
   else mark(c,i);
 }
-function mark(c,i,only){
+function mark(c,i){
   const before=JSON.stringify(S), t=c.items[i].t;
-  const cards=open(S); if(only) c.m[i]=1; else cards.forEach(o=>same(o,t).forEach(j=>o.m[j]=1));
+  open(S).forEach(o=>same(o,t).forEach(j=>o.m[j]=1));
   settle(c,before);
 }
 function settle(c,before,auto){
@@ -1270,10 +1313,57 @@ let gameWait=0, waitT=null, freeMode=false, triv=null, chalPick=null;
 const START_MONTH = 11, START_DAY = 25, START_HOUR = 8;
 const startAt = () => { const y=new Date((GAMEDOC&&GAMEDOC.createdAt)||Date.now()).getFullYear(); return new Date(y,START_MONTH,START_DAY,START_HOUR,0,0,0).getTime(); };
 const PRE = () => !!(GAMEDOC&&GAMEDOC.pre===true&&!ENDED()&&nowT()<startAt());
-/* Free squares: at most 1 per card. 2 unlock when the cards start, and each Ho unlocks 1 more. */
+/* Free squares from the pregame: at most 1 per card. 2 unlock when the cards start, and each Ho unlocks 1 more.
+   Squares the host gives (S.gift) are never locked, don't count toward the pregame's limit, and any number can go on one card.
+   Using one marks that item on every open card that has it. Each use gets an id: S.uses[id]={g:1 if it was a host gift, k:the card it was used on},
+   and on each card fm lists the squares marked for free and fu says which use marked them. Pregame squares go first. */
 const FREE_START = 2;
-const freeLeft = () => S?Math.max(0,Math.min(S.free||0,FREE_START+(S.bingos||0))-(S.freeUsed||0)):0;
-const freeLocked = () => S?Math.max(0,(S.free||0)-(S.freeUsed||0)-freeLeft()):0;
+const pgLeft = () => S?Math.max(0,Math.min(S.free||0,FREE_START+(S.bingos||0))-(S.freeUsed||0)):0;
+const giftLeft = () => S?Math.max(0,(S.gift||0)-(S.giftUsed||0)):0;
+const pgFits = c => pgLeft()>0&&!Object.values(S.uses||{}).some(u=>!u.g&&u.k===c.k);
+const canFree = c => pgFits(c)||giftLeft()>0;
+const freeLeft = () => pgLeft()+giftLeft();
+const freeLocked = () => S?Math.max(0,(S.free||0)-(S.freeUsed||0)-pgLeft()):0;
+function useFree(c,i){
+  const before=JSON.stringify(S), g=pgFits(c)?0:1, id=S.useN=(S.useN||0)+1;
+  if(g) S.giftUsed=(S.giftUsed||0)+1; else S.freeUsed=(S.freeUsed||0)+1;
+  S.uses=S.uses||{}; S.uses[id]={g,k:c.k};
+  open(S).forEach(o=>same(o,c.items[i].t).forEach(j=>{ if(o.m[j]) return; o.m[j]=1; o.fm=(o.fm||[]).concat(j); o.fu=o.fu||{}; o.fu[j]=id; }));
+  settle(c,before);
+}
+/* Tapping a free square takes it back everywhere and returns it, unless it already helped finish a card. */
+function takeBack(c,i){
+  const id=(c.fu||{})[i], u=id&&(S.uses||{})[id];
+  if(u&&S.cards.some(o=>o.done==="bingo"&&Object.values(o.fu||{}).includes(id))) return alertMsg("This free square already got you a Ho, so it stays put.");
+  open(S).forEach(o=>(o.fm||[]).slice().forEach(j=>{ if(u?(o.fu||{})[j]!==id:!(o===c&&j===i)) return; o.m[j]=0; o.fm=o.fm.filter(x=>x!==j); if(o.fu) delete o.fu[j]; }));
+  if(u&&u.g) S.giftUsed=Math.max(0,(S.giftUsed||0)-1); else S.freeUsed=Math.max(0,(S.freeUsed||0)-1);
+  if(u) delete S.uses[id];
+  save(); render();
+}
+/* The best square for a free one: most Ho's right now, or else the one that gets the open cards closest to a Ho. */
+const lineGaps = m => LINES.map(l=>l.filter(i=>!m[i]).length);
+const cardWorth = m => { const g=lineGaps(m); return g.includes(0)?20**6:g.reduce((a,x)=>a+20**(5-x),0); };
+function bestFree(cur){
+  if(!S||!freeLeft()) return null;
+  const cards=open(S).slice().sort((a,b)=>(a!==cur)-(b!==cur)), worth=new Map(cards.map(o=>[o.k,cardWorth(o.m)])); let top=null;
+  for(const c of cards){ if(!canFree(c)) continue;
+    c.items.forEach((it,i)=>{ if(!it||c.m[i]) return; let gain=0, hos=0, near=null;
+      cards.forEach(o=>{ const js=same(o,it.t).filter(j=>!o.m[j]); if(!js.length) return; const m=o.m.slice(); js.forEach(j=>m[j]=1);
+        const left=Math.min(...lineGaps(m)); gain+=cardWorth(m)-worth.get(o.k); if(!left) hos++; else if(!near||left<near.left) near={k:o.k,left}; });
+      if(!top||gain>top.gain) top={k:c.k,i,gain,hos,near,it}; }); }
+  return top;
+}
+function freeBar(c,best){
+  const n=freeLeft(), lk=freeLocked(), pl=x=>x===1?'':'s'; if(!n&&!lk) return '';
+  if(!n) return `<div class="next inst freebar">⭐ ${lk} free square${pl(lk)} locked. Each Ho unlocks one.</div>`;
+  const here=canFree(c), away=best&&best.k!==c.k, btn=(id,cls,t)=>`<button class="${cls}" id="${id}" type="button" style="margin-top:8px">${t}</button>`;
+  const prize=best&&Math.floor((S.bingos+best.hos)/PER_PRESENT)>Math.floor(S.bingos/PER_PRESENT);
+  const tip=best?`<br>🎯 Best pick: <b>${esc(best.it.q?`“${best.it.t}”`:best.it.t)}</b>${away?` on card ${best.k}`:''}. ${prize?"It gets you a present! 🎁":best.hos?`It gets you ${best.hos===1?'a Ho':best.hos+" Ho's"}!`:`It puts you ${best.near.left} away from a Ho${best.near.k!==c.k?` on card ${best.near.k}`:''}.`}`:'';
+  const go=away?btn("gob",here?"ghost":"gold",`Use it on card ${best.k}`):'';
+  if(freeMode&&here) return `<div class="next inst freebar"><b>Tap any open square</b> to mark it for free on every open card that has it.${tip}<br>${go} ${btn("cxf","ghost","Cancel")}</div>`;
+  const rule=!here?" You already used a pregame one on this card, and those are 1 per card.":!giftLeft()?" 1 per card.":pgLeft()?` You can use the ${giftLeft()} from the host on any card, more than once.`:" Use as many as you like on one card.";
+  return `<div class="next inst freebar">⭐ You have <b>${n} free square${pl(n)}</b>${lk?` (${lk} more locked until your next Ho)`:''}.${rule}${tip}<br>${here?btn("usef","gold","Use a free square on this card"):''} ${go}</div>`;
+}
 function ensureCards(){
   if(!S||ENDED()) return null;
   if(S.game&&online&&!GAMEDOC&&Date.now()-gameWait<5000){ if(!waitT) waitT=setTimeout(()=>{waitT=null;if(screen==="game")render();},5100); return "wait"; }
@@ -1332,7 +1422,7 @@ function renderPre(){
     tq=`<p class="tq">${esc(triv.q)}</p><p class="tres ${ok?'ok':'no'}">${ok?'Correct!':'Nope.'} ${ok?'':`It's “${esc(ans)}”.`}${triv.earned?' You earned a free square! ⭐':''}</p><button class="gold" id="tnext" type="button">Next question</button>`; }
   app.innerHTML=`
     <div class="stats">
-      <div class="stat"><b>${S.free||0}</b><span>free squares</span></div>
+      <div class="stat"><b>${(S.free||0)+(S.gift||0)}</b><span>free squares</span></div>
       <div class="stat"><b>${right}</b><span>trivia right</span></div>
       <div class="stat"><b>${(S.cdone||[]).length}</b><span>challenges</span></div>
     </div>
@@ -1435,7 +1525,7 @@ window.addEventListener("hashchange",()=>{if(location.hash==="#admin")go("admin"
 window.__bingo={get S(){return S},showSticker,advance,layout,ITEMS,get LIST(){return LIST},get online(){return online},get ADMIN(){return ADMIN}};
 start();
 /* ---------- Updates: when a new version is published, reload (progress is saved on the phone and online) ---------- */
-const APP_VERSION = "2026-12-24.1";
+const APP_VERSION = "2026-12-24.2";
 let updating=false;
 async function checkUpdate(){
   if(updating||location.protocol!=="https:") return;

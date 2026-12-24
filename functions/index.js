@@ -1,6 +1,6 @@
 /* Instant notifications for The Game of Ho's (Firebase Cloud Functions).
    - Someone gets a Ho, opens a present, or sings a ♪ square: everyone else gets a ping.
-   - Andy sends a bonus card: everyone gets a ping.
+   - The host sends a bonus card or free squares: everyone (or the one player who got them) gets a ping.
    - Top of every hour: players whose next card is ready get a nudge.
    No pings 10 PM to 8 AM in each player's own time zone. */
 const {initializeApp} = require("firebase-admin/app");
@@ -99,12 +99,25 @@ exports.onEvent = onDocumentCreated("games/{g}/events/{id}", async ev => {
   await ev.data.ref.update({sent: n, sentAt: now});
 });
 
-/* Andy sent a bonus card: tell everyone. */
+function giftWords(b, from) {
+  const n = Math.max(1, Math.min(5, Math.floor(+b.n) || 1)), sq = `${n} free square${n === 1 ? "" : "s"}`;
+  return {title: `${from} gave ${b.to ? "you" : "everyone"} ${sq}! ⭐`,
+    body: b.note ? `“${String(b.note).slice(0, 80)}” Open the game to get ${n === 1 ? "it" : "them"}.` : `Open the game to get ${n === 1 ? "it" : "them"}.`};
+}
+
+/* The host sent a bonus card (everyone) or free squares (everyone, or one player when "to" is set): tell them. */
 exports.onBonus = onDocumentCreated("games/{g}/bonus/{id}", async ev => {
   const b = ev.data && ev.data.data(); if (!b || b.notified) return;
   const db = getFirestore(), now = Date.now();
-  const list = (await gameTokens(db, ev.params.g)).filter(t => !quiet(t.tz, now));
+  const gift = b.type === "free";
+  const list = (await gameTokens(db, ev.params.g)).filter(t => !quiet(t.tz, now) && (!gift || !b.to || t.pid === b.to));
   const from = String(b.from || "the host").slice(0, 30);
+  if (gift) {
+    const w = giftWords(b, from);
+    const n = await send(db, getMessaging(), list, w.title, w.body, "gift");
+    await ev.data.ref.update({notified: true, notifiedAt: now, sent: n});
+    return;
+  }
   const n = await send(db, getMessaging(), list, `Bonus card from ${from}!`,
     b.note ? `“${String(b.note).slice(0, 80)}” Open the game to play it.` : "Everyone got an extra card. Open the game to play it.", "bonus");
   await ev.data.ref.update({notified: true, notifiedAt: now, sent: n});
@@ -152,4 +165,4 @@ async function hourlyGame(db, g, now) {
   }
 }
 
-exports._test = {words, quiet};
+exports._test = {words, quiet, giftWords};
