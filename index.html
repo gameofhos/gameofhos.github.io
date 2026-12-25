@@ -789,7 +789,7 @@ function renderBoard(){
 function renderAdmin(){
   const g=ME&&!ME.isAnonymous, host=ISHOST(), boss=ADMIN||host, inGame=!!(S&&S.game&&GAMEDOC);
   let body='';
-  if(!online) body=`<p class="warn">This screen needs an internet connection.</p>`;
+  if(!online) body=`<p class="warn">Not connected yet. This page fills in by itself once your phone reaches the game. If it stays like this, check your internet, then close the game and open it again.</p>`;
   else {
     if(boss&&inGame){
       body+=`<h3>Game ${esc(S.game)}${ENDED()?' (ended)':''}</h3>`;
@@ -987,6 +987,10 @@ function refresh(){
   else if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest("#app form")){ if(screen==="list") fillList(); }
   else render();
 }
+/* A failed sign-in tries again until it works, so one bad moment at startup doesn't leave the phone offline until the next reload. */
+function signIn(wait=3000){
+  AUTH.signInAnonymously().catch(()=>{ authOk(); setTimeout(()=>{ if(!AUTH.currentUser) signIn(Math.min(wait*2,60e3)); },wait); });
+}
 function initOnline(){
   const cfg=window.FIREBASE_CONFIG;
   if(!cfg||!window.firebase){ authOk(); return; }
@@ -996,7 +1000,7 @@ function initOnline(){
     if(window.FIREBASE_EMULATOR){ DB.useEmulator("127.0.0.1",8080); AUTH.useEmulator("http://127.0.0.1:9099"); }
     try{ DB.enablePersistence({synchronizeTabs:true}).catch(()=>{}); }catch(e){}
     AUTH.onAuthStateChanged(async u=>{
-      if(!u){ ME=null; online=false; AUTH.signInAnonymously().catch(()=>authOk()); return; }
+      if(!u){ ME=null; online=false; signIn(); return; }
       ME=u; online=true; ADMIN=false;
       await checkAdmin();
       listen(); authOk(); backup(); registerPush(); refresh();
