@@ -1,1 +1,14 @@
-{"changes": []}
+{"changes": [
+  {"id":"my34mi21","at":1798211376361,"op":"remove","t":"Touchdown","cards":true},
+  {"id":"my34mi2v","at":1798211376391,"op":"remove","t":"Field Goal","cards":true},
+  {"id":"my34mi3n","at":1798211376419,"op":"remove","t":"Interception","cards":true},
+  {"id":"my34mi4j","at":1798211376451,"op":"remove","t":"Fumble","cards":true},
+  {"id":"my34mi5c","at":1798211376480,"op":"remove","t":"Sack","cards":true},
+  {"id":"my34mi66","at":1798211376510,"op":"remove","t":"Instant Replay","cards":true},
+  {"id":"my34mi6z","at":1798211376539,"op":"remove","t":"Flag on a kickoff/punt","cards":true},
+  {"id":"my34mi7r","at":1798211376567,"op":"remove","t":"Two-point conversion","cards":true},
+  {"id":"my34mi8k","at":1798211376596,"op":"remove","t":"Coach's challenge","cards":true},
+  {"id":"my34mi9b","at":1798211376623,"op":"remove","t":"Santa hat in the crowd","cards":true},
+  {"id":"my34mia7","at":1798211376655,"op":"remove","t":"Snow on the field","cards":true},
+  {"id":"my34mib1","at":1798211376685,"op":"remove","t":"Kicker misses an extra point","cards":true}
+]}
