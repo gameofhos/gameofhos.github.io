@@ -129,6 +129,14 @@ main{max-width:620px;margin:0 auto;padding:14px max(10px,env(safe-area-inset-rig
 .frow small{flex:none;max-width:38%;text-align:right;font-weight:600;font-size:13px;color:var(--muted)}
 .frow.on{background:var(--gold);color:var(--cardink)}.frow.on i{background:#fff;border-color:var(--gold2)}.frow.on small{color:#5a3d10}
 .frow:disabled{cursor:default}
+.talk #taunt{width:100%}
+.trow{display:flex;gap:10px;align-items:flex-start;background:var(--bg2);border-radius:12px;padding:10px 12px;margin-bottom:6px}
+.trow.ho{background:var(--red)}
+.trow i{flex:none;font-style:normal;font-size:20px;line-height:1.3}
+.trow div{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.3}
+.trow p{margin:2px 0 0}
+.trow time{flex:none;font-size:13px;line-height:1.7;color:var(--muted);white-space:nowrap}
+.trow.ho time{color:var(--snow)}
 .box{max-height:calc(100dvh - 32px);overflow:auto}
 .btnlink{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;border-radius:14px;min-height:44px;padding:10px 18px;font-weight:800;flex:1 1 100px}
 .abchk{display:flex;gap:10px;align-items:center;justify-content:center;font-weight:700;margin:12px 0 4px}.abchk input{width:22px;height:22px;min-height:0}
@@ -656,7 +664,7 @@ const playing = () => screen==="game"||screen==="find";
 function go(s){ screen=s; if(s==="find"){ freeMode=false; FOUND.clear(); findQ=""; } if(s==="admin") history.replaceState(null,"","#admin"); else if(location.hash) history.replaceState(null,"",location.pathname+location.search); render(); scrollTo(0,0); }
 function renderNav(){
   const n=$("nav"); if(!n) return;
-  const tabs=[["game",S?"My cards":"Play"],...(S?[["find","Find"]]:[]),["board","Leaderboard"],["list","The list"]];
+  const tabs=[["game",S?"My cards":"Play"],...(S?[["find","Find"]]:[]),...(S&&S.game?[["talk","Trash talk"]]:[]),["board","Leaderboard"],["list","The list"]];
   if(ADMIN||ISHOST()) tabs.push(["admin",ADMIN?"Admin":"Host"]);
   n.innerHTML=tabs.map(([k,l])=>`<button type="button" data-go="${k}" aria-current="${screen===k}">${esc(l)}${k==="admin"&&PENDING.length?` (${PENDING.length})`:''}</button>`).join('');
   n.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>go(b.dataset.go));
@@ -664,6 +672,7 @@ function renderNav(){
 function renderScreen(){
   $("who").textContent=S?S.name+"'s game":"";
   if(screen==="find") return renderFind();
+  if(screen==="talk") return renderTalk();
   if(screen==="list") return renderList();
   if(screen==="board") return renderBoard();
   if(screen==="admin") return renderAdmin();
@@ -786,6 +795,44 @@ function renderBoard(){
     `<ol class="board">${rows.map((r,i)=>`<li${r.id===me?' class="me"':''}><span class="rk">${i+1}</span><span class="nm">${esc(r.name)}${r.flag?" "+esc(r.flag):""}</span><span class="sc">${PRE()?`<b>${r.free||0}</b> ⭐ free`:`<b>${r.hos||0}</b> Ho${r.hos===1?'':"'s"}`}${!PRE()&&r.presents?` · ${r.presents} 🎁`:''}</span></li>`).join('')}</ol>`}
     </div>`;
 }
+/* ---------- Trash talk history: everything sent, plus every Ho and present, newest first ----------
+   Phones can't read the events they send, so the Cloud Function saves the trash talk to games/{code}-talk, which they can.
+   Ho's come from each player's saved cards, so they count even if the player didn't share them. */
+let TALK=null, talkOn=false;  // null = not loaded yet
+function listenTalk(){
+  if(talkOn||!online||!GAMEID) return;
+  talkOn=true;
+  unsubG.push(DB.doc("games/"+GAMEID+"-talk").onSnapshot(d=>{TALK=d.exists&&Array.isArray(d.data().talk)?d.data().talk:[];if(screen==="talk")renderTalk();},()=>{talkOn=false;TALK=TALK||[];if(screen==="talk")renderTalk();}));
+}
+const hoCache={};  // player id -> the last saved game read, so it's only read again when it changes
+function hosOf(p){
+  const h=hoCache[p.id]; if(h&&h.state===p.state) return h.hos;
+  let hos=[];
+  try{ const s=JSON.parse(p.state)||{}, now=Date.now();
+    hos=(s.cards||[]).filter(c=>c.done==="bingo"&&c.doneAt).sort((a,b)=>a.doneAt-b.doneAt)
+      .map((c,i)=>({n:c.ho||i+1,at:c.doneAt>now?c.doneAt-(s.skew||0):c.doneAt}));  /* skew: the admin's skip-ahead test button */
+  }catch(e){}
+  hoCache[p.id]={state:p.state,hos}; return hos;
+}
+function talkFeed(){
+  const hos=BOARD.flatMap(p=>hosOf(p).map(h=>{ const gift=h.n%PER_PRESENT===0, who=p.name+(p.flag?" "+p.flag:"");
+    return {at:h.at,ho:1,ic:gift?"🎁":"🎄",t:gift?`${who} got a Ho Ho Ho!`:`${who} got a Ho!`,b:gift?`Ho number ${h.n}, and a present to open.`:`Ho number ${h.n}.`}; }));
+  return (TALK||[]).filter(x=>x&&x.at).map(x=>({at:x.at,ic:"💬",t:String(x.t||""),b:String(x.b||"")})).concat(hos).sort((a,b)=>b.at-a.at);
+}
+function renderTalk(){
+  if(!S||!S.game) return go("game");
+  listenTalk();
+  const feed=talkFeed(), dayOf=t=>new Date(t).toDateString(), today=dayOf(Date.now()); let day="";
+  const rows=feed.map(x=>{ const d=dayOf(x.at), h=d===day?'':`<h3>${d===today?"Today":esc(new Date(x.at).toLocaleDateString([],{weekday:"long",month:"long",day:"numeric"}))}</h3>`; day=d;
+    return `${h}<div class="trow${x.ho?' ho':''}"><i aria-hidden="true">${x.ic}</i><div><b>${esc(x.t)}</b>${x.b?`<p>${esc(x.b)}</p>`:''}</div><time>${esc(clock(x.at))}</time></div>`; }).join('');
+  const html=`<div class="ed"><h2>Trash talk</h2>
+    ${!online?'<p class="warn">You\'re not connected, so this may be out of date.</p>':''}
+    ${online&&!ENDED()?'<button class="gold" id="taunt" type="button">Talk some trash</button>':''}
+    ${online&&!TALK?'<p class="empty">Loading the trash talk…</p>':rows||'<p class="empty">No trash talk and no Ho\'s yet. Somebody start something.</p>'}</div>`;
+  const app=$("app"); if(app.talkHtml===html&&app.querySelector(".ed.talk")) return;  /* nothing new: leave the page alone */
+  app.innerHTML=html; app.firstElementChild.classList.add("talk"); app.talkHtml=html;
+  if($("taunt")) $("taunt").onclick=showTaunts;
+}
 function renderAdmin(){
   const g=ME&&!ME.isAnonymous, host=ISHOST(), boss=ADMIN||host, inGame=!!(S&&S.game&&GAMEDOC);
   let body='';
@@ -904,11 +951,11 @@ const ISHOST = () => !!(ME&&GAMEDOC&&(GAMEDOC.hostUid===ME.uid||HOSTOK));
 const gdoc = p => DB.doc("games/"+S.game+(p?"/"+p:""));
 function listenGame(code,force){
   if(!force&&code===GAMEID) return;
-  unsubG.forEach(f=>f()); unsubG=[]; GAMEID=code; GAMEDOC=null; BOARD=[]; BONUS=[]; HOSTOK=false; HOSTPIN=null;
+  unsubG.forEach(f=>f()); unsubG=[]; GAMEID=code; GAMEDOC=null; BOARD=[]; TALK=null; talkOn=false; BONUS=[]; HOSTOK=false; HOSTPIN=null;
   if(!code||!online) return;
   const g=DB.collection("games").doc(code);
   unsubG.push(g.onSnapshot(d=>{const was=ENDED();GAMEDOC=d.exists?d.data():null;if(ISHOST()&&HOSTPIN==null)loadPin();if(ENDED()!==was)close();refresh();},()=>{}));
-  unsubG.push(g.collection("players").onSnapshot(q=>{BOARD=q.docs.map(d=>{const x=d.data();return {id:d.id,name:x.name||d.id,flag:x.flag||"",free:x.free||0,hos:x.hos||0,presents:x.presents||0,at:x.hoAt||0};});refresh();},()=>{}));
+  unsubG.push(g.collection("players").onSnapshot(q=>{BOARD=q.docs.map(d=>{const x=d.data();return {id:d.id,name:x.name||d.id,flag:x.flag||"",free:x.free||0,hos:x.hos||0,presents:x.presents||0,at:x.hoAt||0,state:x.state};});refresh();},()=>{}));
   unsubG.push(g.collection("bonus").onSnapshot({includeMetadataChanges:true},q=>{BONUS=q.docs.filter(d=>!d.metadata.hasPendingWrites).map(d=>Object.assign({id:d.id},d.data())).filter(d=>typeof d.at==="number");applyBonus();refresh();},()=>{}));
   g.collection("hosts").doc(ME.uid).get().then(d=>{if(d.exists){HOSTOK=true;loadPin();refresh();}}).catch(()=>{});
 }
@@ -1710,7 +1757,7 @@ window.addEventListener("hashchange",()=>{if(location.hash==="#admin")go("admin"
 window.__bingo={get S(){return S},showSticker,advance,layout,ITEMS,get LIST(){return LIST},get online(){return online},get ADMIN(){return ADMIN}};
 start();
 /* ---------- Updates: when a new version is published, reload (progress is saved on the phone and online) ---------- */
-const APP_VERSION = "2026-12-25.4";
+const APP_VERSION = "2026-12-25.6";
 let updating=false;
 async function checkUpdate(){
   if(updating||location.protocol!=="https:") return;
