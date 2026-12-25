@@ -40,6 +40,9 @@ main{max-width:620px;margin:0 auto;padding:14px max(10px,env(safe-area-inset-rig
 .tab[aria-selected=true]{background:var(--gold);color:var(--cardink);border-color:var(--gold)}
 .tab[aria-selected=true] small{color:#5a3d10}
 .card{background:var(--card);color:var(--cardink);border-radius:18px;padding:10px;border:5px solid var(--red);box-shadow:0 10px 0 var(--red2),0 18px 30px #0007}
+#app{overflow-x:clip}  /* a card sliding off the side must not widen the page */
+#crd.sw{touch-action:pan-y pinch-zoom}
+.swhint{text-align:center;color:var(--muted);font-size:14px;margin:-2px 0 8px}
 .cardtop{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:0 4px 6px;font-weight:800}
 .cardtop span{font-weight:600;font-size:14px;color:#6b4b3a}
 .letters,.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
@@ -543,8 +546,9 @@ function render(){
   if(c){
 
     card+=`<div class="tabs" role="tablist">${op.map(o=>`<button class="tab" role="tab" data-k="${o.k}" aria-selected="${o.k===view}">Card ${o.k}<small>${o.m.reduce((a,b)=>a+b,0)-1} marked</small></button>`).join('')}</div>
+    ${!c.done&&op.length>1?'<p class="swhint">Swipe the card left or right to see your other cards.</p>':''}
     ${c.done?`<div class="past"><span>Looking back at card ${c.k}</span><button class="redb" id="back" type="button">Back to my cards</button></div>`:''}
-    <section class="card" id="crd" aria-label="Card ${c.k}">
+    <section class="card${!c.done&&op.length>1?' sw':''}" id="crd" aria-label="Card ${c.k}">
       <div class="cardtop">Card ${c.k}<span>${c.done?`${c.done==='bingo'?'Ho!':'Retired'} at ${esc(dayClock(c.doneAt))}`:`Opened ${esc(dayClock(c.at))}`}</span></div>
       <div class="grid">${c.items.map((it,i)=>{
         if(!it) return `<div class="sq free">${STAR}FREE</div>`;
@@ -594,6 +598,56 @@ function render(){
   if($("abt"))$("abt").onclick=()=>dialog(`<h2>${AB.flag} Playing from ${esc(AB.place)}</h2><p>${S.abroad?`Your new cards have ${esc(AB.place)} squares instead of US TV and football. Turn this off to go back to the home squares.`:`Turn this on if you're in ${esc(AB.place)}. Your new cards will swap US TV and football for squares about your day there, and everyone's pings will say where you are.`}</p><p style="font-size:16px">Cards you already have stay the same.</p>
     <div class="btns"><button class="gold" id="yes" type="button">${S.abroad?"Turn it off":"Turn it on"}</button><button class="ghost" id="no" type="button">Cancel</button></div>`,()=>{$("no").onclick=close;$("yes").onclick=()=>{if(S.abroad)delete S.abroad;else S.abroad=1;save();close();render();};});
 }
+
+/* ---------- Swipe: slide the card left or right to move between open cards, in the same order as the tabs ----------
+   A mostly sideways drag moves the card and never marks a square. Anything else is left alone, so taps and page scrolling work as usual. */
+const CALM = matchMedia("(prefers-reduced-motion: reduce)");
+let sliding=false;
+function neighbor(dir){
+  const op=S?open(S).sort((a,b)=>a.at-b.at):[], i=op.findIndex(c=>c.k===view);
+  return i<0?null:op[i+dir]||null;
+}
+function slideCard(x,ms){ const el=$("crd"); if(!el) return; el.style.transition=ms?`transform ${ms}ms ease-out`:"none"; el.style.transform=x?`translateX(${x}px)`:""; }
+function slideTo(dir){
+  const from=view, ms=CALM.matches?0:140;
+  sliding=true; slideCard(-dir*innerWidth,ms);
+  setTimeout(()=>{
+    sliding=false;
+    const to=screen==="game"&&view===from?neighbor(dir):null;  /* the cards can change while one is sliding */
+    if(!to) return slideCard(0,0);
+    const top=$("crd").getBoundingClientRect().top;
+    view=to.k; render();
+    scrollBy(0,$("crd").getBoundingClientRect().top-top);  /* the boxes above can differ per card; keep the card where it was */
+    if(ms){ slideCard(dir*innerWidth,0); $("crd").offsetWidth; slideCard(0,180); }
+  },ms);
+}
+$("app").addEventListener("touchstart",e=>{
+  if(sliding||screen!=="game"||e.touches.length!==1||!e.target.closest("#crd.sw")) return;
+  const t0=e.touches[0], x0=t0.clientX, y0=t0.clientY, at=e.timeStamp, k=view, el=e.target;
+  if(!STANDALONE&&(x0<20||x0>innerWidth-20)) return;  /* the browser's own back and forward swipes start at the edges */
+  let dx=0, on=false;
+  const end=()=>{ el.removeEventListener("touchmove",move); el.removeEventListener("touchend",up); el.removeEventListener("touchcancel",drop); };
+  const drop=()=>{ end(); if(on) slideCard(0,150); };
+  const move=ev=>{
+    if(ev.touches.length!==1||view!==k) return drop();
+    dx=ev.touches[0].clientX-x0; const dy=ev.touches[0].clientY-y0;
+    if(!on){
+      if(Math.hypot(dx,dy)<10) return;
+      if(Math.abs(dx)<Math.abs(dy)*1.2) return end();
+      on=true;
+    }
+    if(ev.cancelable) ev.preventDefault();
+    slideCard(neighbor(dx<0?1:-1)?dx:dx/4,0);  /* no card that way: it only gives a little */
+  };
+  const up=ev=>{
+    end(); if(!on) return;
+    if(ev.cancelable) ev.preventDefault();  /* no tap on the square under the finger */
+    const dir=dx<0?1:-1, far=Math.abs(dx)>innerWidth*.25, flick=Math.abs(dx)>40&&ev.timeStamp-at<300;
+    if((far||flick)&&view===k&&neighbor(dir)) slideTo(dir); else slideCard(0,150);
+  };
+  /* On the touched square itself: if the card is redrawn mid-swipe, its events still arrive here. */
+  el.addEventListener("touchmove",move,{passive:false}); el.addEventListener("touchend",up); el.addEventListener("touchcancel",drop);
+},{passive:true});
 
 /* ---------- Screens: list, leaderboard, admin ---------- */
 const TEST = /[?&]test\b/.test(location.search);
@@ -1642,7 +1696,7 @@ window.addEventListener("hashchange",()=>{if(location.hash==="#admin")go("admin"
 window.__bingo={get S(){return S},showSticker,advance,layout,ITEMS,get LIST(){return LIST},get online(){return online},get ADMIN(){return ADMIN}};
 start();
 /* ---------- Updates: when a new version is published, reload (progress is saved on the phone and online) ---------- */
-const APP_VERSION = "2026-12-25.2";
+const APP_VERSION = "2026-12-25.3";
 let updating=false;
 async function checkUpdate(){
   if(updating||location.protocol!=="https:") return;
