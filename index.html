@@ -113,10 +113,19 @@ main{max-width:620px;margin:0 auto;padding:14px max(10px,env(safe-area-inset-rig
 .ed .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 .ed .msg{min-height:1.4em;font-weight:700;color:var(--gold)}
 .warn{background:var(--red);color:var(--snow);border-radius:14px;padding:10px 14px;margin-bottom:12px;font-weight:700;text-align:center}
-.nav{display:flex;gap:6px;justify-content:center;padding:10px max(10px,env(safe-area-inset-left)) 0;max-width:620px;margin:0 auto}
-.nav button{flex:1 1 auto;background:var(--bg2);color:var(--snow);border:2px solid #ffffff33;padding:6px 6px;font-size:clamp(13px,3.6vw,15px);white-space:nowrap}
+.nav{display:flex;flex-wrap:wrap;gap:6px 5px;justify-content:center;padding:10px max(10px,env(safe-area-inset-left)) 0;max-width:620px;margin:0 auto}
+.nav button{flex:1 1 auto;background:var(--bg2);color:var(--snow);border:2px solid #ffffff33;padding:6px 4px;font-size:clamp(13px,3.5vw,15px);white-space:nowrap}
 .nav button[aria-current=true]{background:var(--gold);color:var(--cardink);border-color:var(--gold)}
 .ed .row.ro{cursor:default}
+.fbar{position:sticky;top:0;z-index:2;background:var(--bg);padding:8px 0;display:flex;gap:8px}
+.fbar input{flex:1;min-width:0;font:700 18px Nunito,sans-serif;padding:10px 16px;border-radius:14px;border:3px solid var(--gold);background:var(--snow);color:var(--cardink);min-height:50px;-webkit-appearance:none;appearance:none}
+.fbar input::-webkit-search-cancel-button{display:none}
+.frow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--bg2);color:var(--snow);border-radius:12px;padding:8px 12px;min-height:52px;margin-bottom:6px;font-weight:700;line-height:1.25}
+.frow i{flex:none;width:26px;height:26px;border-radius:8px;border:2px solid var(--gold);font:800 17px/22px Nunito,sans-serif;text-align:center;color:var(--red)}
+.frow span{flex:1;min-width:0;overflow-wrap:anywhere}
+.frow small{flex:none;max-width:38%;text-align:right;font-weight:600;font-size:13px;color:var(--muted)}
+.frow.on{background:var(--gold);color:var(--cardink)}.frow.on i{background:#fff;border-color:var(--gold2)}.frow.on small{color:#5a3d10}
+.frow:disabled{cursor:default}
 .box{max-height:calc(100dvh - 32px);overflow:auto}
 .btnlink{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;border-radius:14px;min-height:44px;padding:10px 18px;font-weight:800;flex:1 1 100px}
 .abchk{display:flex;gap:10px;align-items:center;justify-content:center;font-weight:700;margin:12px 0 4px}.abchk input{width:22px;height:22px;min-height:0}
@@ -481,7 +490,7 @@ function syncCards(){
   });
   if(!hit) return;
   if(news.length) S.news=(S.news||[]).concat(news).slice(-8);
-  save(); if(screen==="game") render();
+  save(); if(playing()) render();
 }
 const newsBox = () => S.news&&S.news.length?`<div class="next inst"><b>Andy changed some squares</b><br>${S.news.map(esc).join("<br>")}<br><button class="gold" id="nwok" type="button" style="margin-top:8px">Got it</button></div>`:'';
 
@@ -589,19 +598,78 @@ function render(){
 /* ---------- Screens: list, leaderboard, admin ---------- */
 const TEST = /[?&]test\b/.test(location.search);
 let screen = location.hash==="#admin" ? "admin" : "game";
-function go(s){ screen=s; if(s==="admin") history.replaceState(null,"","#admin"); else if(location.hash) history.replaceState(null,"",location.pathname+location.search); render(); scrollTo(0,0); }
+const playing = () => screen==="game"||screen==="find";
+function go(s){ screen=s; if(s==="find"){ freeMode=false; FOUND.clear(); findQ=""; } if(s==="admin") history.replaceState(null,"","#admin"); else if(location.hash) history.replaceState(null,"",location.pathname+location.search); render(); scrollTo(0,0); }
 function renderNav(){
   const n=$("nav"); if(!n) return;
-  const tabs=[["game",S?"My cards":"Play"],["board","Leaderboard"],["list","The list"]];
+  const tabs=[["game",S?"My cards":"Play"],...(S?[["find","Find"]]:[]),["board","Leaderboard"],["list","The list"]];
   if(ADMIN||ISHOST()) tabs.push(["admin",ADMIN?"Admin":"Host"]);
   n.innerHTML=tabs.map(([k,l])=>`<button type="button" data-go="${k}" aria-current="${screen===k}">${esc(l)}${k==="admin"&&PENDING.length?` (${PENDING.length})`:''}</button>`).join('');
   n.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>go(b.dataset.go));
 }
 function renderScreen(){
   $("who").textContent=S?S.name+"'s game":"";
+  if(screen==="find") return renderFind();
   if(screen==="list") return renderList();
   if(screen==="board") return renderBoard();
   if(screen==="admin") return renderAdmin();
+}
+/* ---------- Find: every open square on the player's cards in one list, by category, with a search box ----------
+   Tapping a row marks it, just like tapping it on a card. Rows marked during this visit stay put, so a slip can be tapped again to undo it. */
+const FOUND = new Set(); let findQ="";
+const plain = t => t.normalize("NFD").replace(/[\u0300-\u036f'’]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+const stem = w => w.length>3?w.replace(/s$/,""):w;
+function catOf(it){
+  if(it.s) return "Sing-Along ♪";
+  const id=slug(it.t), has=x=>slug(x.t)===id, ab=ABX?(S.abroad?[ABX.away,ABX.home]:[ABX.home,ABX.away]).map(a=>a.find(has)).find(Boolean):null;
+  const x=ab||LIST.find(has)||CHG.filter(c=>c&&c.op==="pack"&&Array.isArray(c.items)&&c.items.some(has)).pop();
+  return x&&x.cat||"Other";
+}
+/* One entry per item: k = open cards where it's unmarked, on = open cards where it's marked. */
+function findItems(){
+  const by=new Map();
+  open(S).sort((a,b)=>a.k-b.k).forEach(c=>c.items.forEach((it,i)=>{ if(!it) return;
+    if(!by.has(it.t)) by.set(it.t,{it,cat:catOf(it),k:[],on:[]});
+    by.get(it.t)[c.m[i]?"on":"k"].push(c.k); }));
+  return [...by.values()].sort((a,b)=>a.it.t.localeCompare(b.it.t));
+}
+function renderFind(){
+  const pst=S?ensureCards():null, msg=t=>{$("app").innerHTML=`<p class="empty">${t}</p>`;};
+  if(!S) return go("game");
+  if(pst==="wait") return msg("Loading your game…");
+  if(pst==="pre") return msg("Your squares show up here once the cards open.");
+  if(ENDED()) return msg("Game over! There are no open squares left to find.");
+  if(!open(S).length) return msg("No open cards right now.");
+  if(!$("fq")){
+    $("app").innerHTML=`<div class="ed">
+      <h2>Find a square</h2>
+      <p style="margin:0">Every open square on your cards. Tap one to mark it on every card that has it.</p>
+      <div class="fbar"><input type="search" id="fq" aria-label="Search your squares" placeholder="Search your squares" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"><button class="ghost" id="fx" type="button" hidden>Clear</button></div>
+      <div id="flist"></div></div>`;
+    $("fq").value=findQ;
+    $("fq").oninput=()=>{findQ=$("fq").value;fillFind();};
+    $("fq").onkeydown=e=>{if(e.key==="Enter")$("fq").blur();};
+    $("fx").onclick=()=>{findQ=$("fq").value="";fillFind();$("fq").focus();};
+  }
+  fillFind();
+}
+function fillFind(){
+  const words=plain(findQ).split(" ").filter(Boolean).map(stem), all=findItems();
+  const rows=all.filter(x=>words.length?words.every(w=>plain(x.it.t).includes(w)||plain(x.cat).includes(w)):x.k.length||FOUND.has(x.it.t));
+  const names=[...new Set([...cats(),...rows.map(x=>x.cat)])], cards=a=>`Card${a.length>1?'s':''} ${a.join(", ")}`;
+  $("fx").hidden=!findQ;
+  $("flist").innerHTML=rows.length?names.map(cat=>{
+    const xs=rows.filter(x=>x.cat===cat); if(!xs.length) return '';
+    return `<h3>${esc(cat)}</h3>`+xs.map(x=>{ const on=!x.k.length;
+      return `<button class="frow${on?' on':''}" type="button" data-t="${esc(x.it.t)}" aria-pressed="${on}"${on&&!FOUND.has(x.it.t)?' disabled':''}><i aria-hidden="true">${on?'✓':''}</i><span>${x.it.s?'♪ ':''}${esc(x.it.q?`“${x.it.t}”`:x.it.t)}</span><small>${on?'Marked on '+cards(x.on).toLowerCase():cards(x.k)}</small></button>`;
+    }).join('');
+  }).join(''):`<p class="empty">${words.length?`“${esc(findQ.trim())}” isn't on your open cards.`:"Every square on your cards is marked."}</p>`;
+  $("flist").querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>findTap(b.dataset.t));
+}
+function findTap(t){
+  const at=u=>{ for(const c of open(S)){ const i=c.items.findIndex((x,j)=>x&&x.t===t&&(!u||!c.m[j])); if(i>=0) return [c,i]; } }, hit=at(true)||at(false);
+  if(!hit) return render();
+  FOUND.add(t); tapOn(...hit);
 }
 function renderList(){
   const n=pool().length;
@@ -1017,7 +1085,7 @@ function applyBonus(){
   if(!$("ov").hidden){ setTimeout(applyBonus,3000); return; }
   const now=nowT(); let k=null;
   fresh.forEach(b=>{S.bonus.push(b.id);const kk=unlock(S,now,"bonus");if(k==null)k=kk;});
-  view=k; save(); if(screen==="game") render();
+  view=k; save(); if(playing()) render();
   const note=fresh.map(b=>b.note).filter(Boolean).pop();
   dialog(`<h2>Bonus card!</h2><p>${esc(fresh[fresh.length-1].from||"The host")} sent everyone ${fresh.length>1?fresh.length+' extra cards':'an extra card'}.</p>${note?`<p style="color:var(--gold)">“${esc(note)}”</p>`:''}
     <div class="btns"><button class="gold" id="ok" type="button">Play card ${k}</button></div>`,()=>{$("ok").onclick=()=>{close();if(screen!=="game")go("game");};});
@@ -1028,7 +1096,10 @@ function applyBonus(){
 /* Marking an item marks (or unmarks) the same item on every open card. */
 const same = (c,t) => c.items.map((x,i)=>x&&x.t===t?i:-1).filter(i=>i>=0);
 function tap(i){
-  const c=S.cards.find(x=>x.k===view); if(!c||c.done||ENDED()) return;
+  const c=S.cards.find(x=>x.k===view); if(c) tapOn(c,i);
+}
+function tapOn(c,i){
+  if(c.done||ENDED()) return;
   const it=c.items[i];
   if(c.m[i]&&(c.tu||[]).includes(i)) return alertMsg("Time's up on this one, so it's a free square.");
   if(c.m[i]&&(c.fm||[]).includes(i)) return takeBack(c,i);
@@ -1048,11 +1119,11 @@ function settle(c,before,auto){
   const now=nowT(), cards=open(S);
   const wins=cards.filter(o=>won(o.m)).sort((a,b)=>(c&&a.k===c.k?-1:c&&b.k===c.k?1:a.k-b.k));
   if(!wins.length){save();render();return;}
-  const startB=S.bingos; let nk=null;
+  const startB=S.bingos, from=auto?null:screen==="find"?wins[0].k:c.k; let nk=null;
   wins.forEach(o=>{o.done="bingo";o.doneAt=now;S.bingos++;o.ho=S.bingos;const k=unlock(S,now,"bingo");if(nk==null)nk=k;});
-  view=nk; undo=auto?null:before; pickView(); save(); render();
+  view=nk; undo=auto?null:before; pickView(); save(); if(screen==="find") go("game"); else render();
   const r=S.bingos%PER_PRESENT; S.toShare={type:Math.floor(S.bingos/PER_PRESENT)>Math.floor(startB/PER_PRESENT)?"present":"ho",n:r}; save();
-  celebrate(wins.map(o=>o.k),nk,startB,auto?null:c.k,auto);
+  celebrate(wins.map(o=>o.k),nk,startB,from,auto);
 }
 /* Time's up: squares whose window has closed mark themselves as free on every open card (abroad.js windows). */
 function autoFree(){
@@ -1245,7 +1316,7 @@ function confetti(n){
 
 /* ---------- Clock ---------- */
 function tickNow(){
-  if(!S||screen!=="game"||!$("ov").hidden) return;
+  if(!S||!playing()||!$("ov").hidden) return;
   render(); autoFree(); syncCards();
 }
 setInterval(tickNow,30000);
@@ -1396,7 +1467,7 @@ function freeBar(c,best){
 }
 function ensureCards(){
   if(!S||ENDED()) return null;
-  if(S.game&&online&&!GAMEDOC&&Date.now()-gameWait<5000){ if(!waitT) waitT=setTimeout(()=>{waitT=null;if(screen==="game")render();},5100); return "wait"; }
+  if(S.game&&online&&!GAMEDOC&&Date.now()-gameWait<5000){ if(!waitT) waitT=setTimeout(()=>{waitT=null;if(playing())render();},5100); return "wait"; }
   if(PRE()) return "pre";
   const st=(GAMEDOC&&(GAMEDOC.pre===true?startAt():GAMEDOC.startsAt))||0;
   const stale=st&&S.bingos===0&&S.cards.length&&S.cards.every(c=>c.at<st)&&!(S.dealtAt>=st);
@@ -1571,7 +1642,7 @@ window.addEventListener("hashchange",()=>{if(location.hash==="#admin")go("admin"
 window.__bingo={get S(){return S},showSticker,advance,layout,ITEMS,get LIST(){return LIST},get online(){return online},get ADMIN(){return ADMIN}};
 start();
 /* ---------- Updates: when a new version is published, reload (progress is saved on the phone and online) ---------- */
-const APP_VERSION = "2026-12-25.1";
+const APP_VERSION = "2026-12-25.2";
 let updating=false;
 async function checkUpdate(){
   if(updating||location.protocol!=="https:") return;
