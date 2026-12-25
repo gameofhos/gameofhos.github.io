@@ -1,0 +1,31 @@
+{
+  "road": {"cat": "Road Trip", "items": [
+    {"t": "Christmas tree tied to a car roof"},
+    {"t": "Car dressed up like a reindeer"},
+    {"t": "Wreath on the front of a car"},
+    {"t": "Giant inflatable Santa in a yard"},
+    {"t": "Nativity scene spotted from the road"},
+    {"t": "House that went overboard on lights"},
+    {"t": "Santa hat in another car"},
+    {"t": "Are we there yet?", "q": 1},
+    {"t": "I have to pee", "q": 1},
+    {"t": "Bathroom stop"},
+    {"t": "Gas station snack"},
+    {"t": "Drive-thru on Christmas"},
+    {"t": "Place you wanted to stop is closed"},
+    {"t": "Someone falls asleep in the car"},
+    {"t": "Slowpoke in the left lane"},
+    {"t": "Police car"},
+    {"t": "License plate from far, far away"},
+    {"t": "Billboard for a lawyer"},
+    {"t": "Tumbleweeds"},
+    {"t": "Cows"},
+    {"t": "Water tower"},
+    {"t": "Orange construction cones"},
+    {"t": "Missed the exit"},
+    {"t": "Christmas song on the car radio"},
+    {"t": "Whole car sings along"},
+    {"t": "Arrival time gets later"},
+    {"t": "Someone calls to ask how close you are"}
+  ]}
+}

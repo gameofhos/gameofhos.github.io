@@ -372,7 +372,7 @@ function unlock(s,t,why){
   const p=pool(s); if(p.length<24) return null;
   const k=s.next++, m=Array(25).fill(0); m[12]=1;
   const items=deal(s.name,s.game?s.gen+"@"+s.game:s.gen,k,p).map(ix=>ix<0?null:pack(p[ix]));
-  s.cards.push({k,at:t,why,m,items,done:null,doneAt:null,chg:liveAdds().map(c=>c.id)});
+  s.cards.push({k,at:t,why,m,items,done:null,doneAt:null,chg:liveAdds().concat(Object.values(MYPACKS)).map(c=>c.id)});
   return k;
 }
 const open = s => s.cards.filter(c=>!c.done);
@@ -402,7 +402,7 @@ async function begin(name,gen,game,tryRemote){
   let s=store.get(skey(game,name,gen));
   if(!(s&&s.v===1)&&tryRemote){ $("app").innerHTML='<p class="empty">Looking for your game…</p>'; s=await remoteState(name,game); }
   if(!(s&&s.v===1)) s=fresh2(name,gen,game);
-  gameWait=Date.now(); S=s; S.game=game; if(AB&&START_ABROAD!=null){if(START_ABROAD)S.abroad=1;else delete S.abroad;} START_ABROAD=null; listenGame(game); advance(S); pickView(); save(); render(); applyBonus(); registerPush(); setTimeout(()=>{if(screen==="game"){autoFree();loadChanges();}},1500);
+  gameWait=Date.now(); S=s; S.game=game; setChanges(CHG); if(AB&&START_ABROAD!=null){if(START_ABROAD)S.abroad=1;else delete S.abroad;} START_ABROAD=null; listenGame(game); advance(S); pickView(); save(); render(); applyBonus(); registerPush(); setTimeout(()=>{if(screen==="game"){autoFree();loadChanges();}},1500);
 }
 function fresh2(name,gen,game){
   const now=Date.now();
@@ -419,13 +419,25 @@ function pickView(){
    Open phones check the file every minute, so a change needs no new version and no reload.
    add:    joins the list for new cards; with cards:true it also lands on a random unmarked square of every open card (once per card).
    remove: leaves the list; with cards:true, unmarked squares on open cards are swapped for another item.
+   pack:   a set of squares for the players named in "for" only (ids from pid(); "sam" also matches "Sam R"). They join those players' new cards, and
+           n of them land on each open card. pack-end takes the set away again (from "for", or from everyone without it).
    Marked squares, free squares and finished cards never change. The last change to an item wins. */
-let CHG = [], LASTCHG = {}, DOCS = [];
+let CHG = [], LASTCHG = {}, MYPACKS = {}, DOCS = [];
 const isOff = t => { const c=LASTCHG[slug(t)]; return !!c&&c.op==="remove"; };
 const liveAdds = () => Object.values(LASTCHG).filter(c=>c.op==="add"&&c.cards);
 function setChanges(list){
-  CHG=(Array.isArray(list)?list:[]).filter(c=>c&&c.id&&typeof c.t==="string"&&c.t.trim()&&(c.op==="add"||c.op==="remove"));
-  LASTCHG={}; CHG.forEach(c=>LASTCHG[slug(c.t)]=c);
+  CHG=Array.isArray(list)?list:[]; LASTCHG={}; MYPACKS={};
+  const me=S?pid(S.name):null, mine=c=>me&&(c.for?c.for.some(f=>me===f||me.startsWith(f+"-")):c.op==="pack-end");
+  CHG.forEach(c=>{
+    if(!c||!c.id) return;
+    if((c.op==="add"||c.op==="remove")&&typeof c.t==="string"&&c.t.trim()) LASTCHG[slug(c.t)]=c;
+    else if(c.op==="pack"&&mine(c)&&Array.isArray(c.items)){
+      MYPACKS[c.name]=c; c.items.forEach(x=>LASTCHG[slug(x.t)]={id:c.id,at:c.at,op:"add",t:x.t,q:x.q,s:x.s,cat:c.cat,pack:c.name});
+    }
+    else if(c.op==="pack-end"&&mine(c)&&MYPACKS[c.name]){
+      MYPACKS[c.name].items.forEach(x=>LASTCHG[slug(x.t)]={id:c.id,at:c.at,op:"remove",t:x.t,cards:true}); delete MYPACKS[c.name];
+    }
+  });
   rebuildList();
 }
 async function loadChanges(){
@@ -440,7 +452,7 @@ async function loadChanges(){
 function syncCards(){
   if(!S||!S.cards.length||!$("ov").hidden||(S.game&&!GAMEDOC&&Date.now()-gameWait<5000)||ENDED()||PRE()) return;
   const p=pool(), any=a=>a[Math.floor(Math.random()*a.length)], has=(c,t)=>c.items.some(x=>x&&slug(x.t)===slug(t));
-  const adds=liveAdds(), added=new Set(adds.map(a=>slug(a.t))), news=[]; let hit=false;
+  const adds=liveAdds(), added=new Set(adds.map(a=>slug(a.t)).concat(Object.keys(LASTCHG).filter(k=>LASTCHG[k].op==="add"&&LASTCHG[k].pack))), news=[]; let hit=false;
   const put=(c,i,x)=>{ c.items[i]=pack(x); c.nw=(c.nw||[]).filter(j=>j!==i).concat(i); hit=true; };
   open(S).forEach(c=>{
     c.items.forEach((it,i)=>{
@@ -454,6 +466,17 @@ function syncCards(){
       c.chg.push(a.id); hit=true; if(has(c,x.t)) return;
       const i=any(c.items.map((it,j)=>it&&!c.m[j]&&!added.has(slug(it.t))?j:-1).filter(j=>j>=0)); if(i==null) return;
       put(c,i,x); news.push(`Card ${c.k}: “${x.t}” is new.`);
+    });
+    Object.values(MYPACKS).filter(a=>!c.chg.includes(a.id)).forEach(a=>{
+      c.chg.push(a.id); hit=true; let n=0;
+      while(n<(a.n||6)){
+        const x=any(p.filter(y=>(LASTCHG[slug(y.t)]||{}).pack===a.name&&!has(c,y.t)));
+        const free=c.items.map((it,j)=>it&&!c.m[j]&&!added.has(slug(it.t))?j:-1).filter(j=>j>=0);
+        const indoor=free.filter(j=>CATS.slice(0,4).includes((LIST.find(y=>y.id===slug(c.items[j].t))||{}).cat));  /* TV and house squares go first */
+        const i=any(indoor.length?indoor:free); if(!x||i==null) break;
+        put(c,i,x); n++;
+      }
+      if(n) news.push(`Card ${c.k}: ${n} ${a.cat} square${n===1?"":"s"} added.`);
     });
   });
   if(!hit) return;
@@ -1548,7 +1571,7 @@ window.addEventListener("hashchange",()=>{if(location.hash==="#admin")go("admin"
 window.__bingo={get S(){return S},showSticker,advance,layout,ITEMS,get LIST(){return LIST},get online(){return online},get ADMIN(){return ADMIN}};
 start();
 /* ---------- Updates: when a new version is published, reload (progress is saved on the phone and online) ---------- */
-const APP_VERSION = "2026-12-24.4";
+const APP_VERSION = "2026-12-25.1";
 let updating=false;
 async function checkUpdate(){
   if(updating||location.protocol!=="https:") return;
