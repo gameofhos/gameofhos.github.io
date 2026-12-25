@@ -82,6 +82,29 @@ function words(e, p) {
   return null;
 }
 
+/* Trash talk history, for the Trash talk tab. Phones can't read events, so each line that goes out is also kept in
+   games/{g}-talk, which they can read but not write. The first save also picks up everything sent before this existed. */
+const TALK_MAX = 500;
+async function saveTalk(db, g, line) {
+  const ref = db.doc(`games/${g}-talk`);
+  if (!line && (await ref.get()).exists) return;
+  await db.runTransaction(async tx => {
+    const d = await tx.get(ref);
+    let talk = d.exists ? d.data().talk || [] : await oldTalk(db, g);
+    if (line) talk = talk.filter(x => x.id !== line.id).concat(line);
+    talk.sort((a, b) => a.at - b.at);
+    tx.set(ref, {talk: talk.slice(-TALK_MAX)});
+  });
+}
+const talkLine = (doc, w) => ({id: doc.id, at: doc.createTime.toMillis(), t: w.title, b: w.body});
+async function oldTalk(db, g) {
+  const players = {};
+  (await db.collection(`games/${g}/players`).get()).docs.forEach(d => { players[d.id] = d.data(); });
+  return (await db.collection(`games/${g}/events`).where("type", "==", "taunt").get()).docs
+    .filter(d => d.data().sentAt)  // no sentAt: too soon after the last one, so it never went out
+    .map(d => { const w = words(d.data(), players[d.data().pid]); return w && talkLine(d, w); }).filter(Boolean);
+}
+
 /* A player did something: tell everyone else. */
 exports.onEvent = onDocumentCreated("games/{g}/events/{id}", async ev => {
   const e = ev.data && ev.data.data(); if (!e) return;
@@ -93,6 +116,7 @@ exports.onEvent = onDocumentCreated("games/{g}/events/{id}", async ev => {
     const last = pd.lastTaunt || 0;
     if (now - last < 60e3) return;
     await pref.set({lastTaunt: now}, {merge: true});
+    await saveTalk(db, ev.params.g, talkLine(ev.data, w)).catch(err => console.error("saveTalk", err));  // the ping still goes out
   }
   const list = (await gameTokens(db, ev.params.g)).filter(t => t.pid !== e.pid && !quiet(t.tz, now));
   const n = await send(db, getMessaging(), list, w.title, w.body, e.type);
@@ -160,7 +184,10 @@ exports.hourly = onSchedule({schedule: "0 * * * *", timeZone: "America/Chicago"}
   const db = getFirestore(), now = Date.now() + 60e3;  // a minute of slack for the clock
   const games = (await db.collection("games").where("endedAt", "==", null).get()).docs
     .filter(d => now - (d.data().createdAt || 0) < 7 * 24 * 3600e3);
-  for (const gd of games) await hourlyGame(db, gd.id, now, gd.data());
+  for (const gd of games) {
+    await saveTalk(db, gd.id).catch(err => console.error("saveTalk", err));  // only does something until the history exists
+    await hourlyGame(db, gd.id, now, gd.data());
+  }
 });
 async function hourlyGame(db, g, now, game) {
   const tokens = await gameTokens(db, g), byPid = {};
@@ -185,4 +212,4 @@ async function hourlyGame(db, g, now, game) {
   }
 }
 
-exports._test = {words, quiet, giftWords, triviaBatch, hourlyGame};
+exports._test = {words, quiet, giftWords, triviaBatch, hourlyGame, saveTalk};
