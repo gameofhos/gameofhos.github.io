@@ -861,7 +861,17 @@ function bindGiftForm(){
       .then(()=>say(`Sent! ${to?toName+" gets":"Everyone gets"} ${sqs(n)}.`,true)).catch(()=>say("That didn't send. Try again.")); };
 }
 function alertMsg(t){ dialog(`<p>${esc(t)}</p><div class="btns"><button class="gold" id="no" type="button">OK</button></div>`,()=>{$("no").onclick=close;}); }
-async function checkAdmin(){ try{ await DB.doc("meta/admin").get(); ADMIN=true; }catch(e){ ADMIN=false; } }
+/* Only "permission-denied" means this phone isn't the admin. Any other error is a bad connection, so ask again until there's an answer. */
+let adminT=null;
+async function checkAdmin(wait=3000){
+  const u=ME; clearTimeout(adminT);
+  try{ await DB.doc("meta/admin").get(); if(ME===u) ADMIN=true; }
+  catch(e){
+    if(ME!==u) return;
+    ADMIN=false;
+    if(e.code!=="permission-denied") adminT=setTimeout(async()=>{ if(ME!==u) return; await checkAdmin(Math.min(wait*2,60e3)); if(ADMIN) refresh(); },wait);
+  }
+}
 /* Hidden way in: tap the title 5 times. */
 { let taps=0,tt=null; document.querySelector("header h1").addEventListener("click",()=>{ taps++; clearTimeout(tt); tt=setTimeout(()=>taps=0,2000); if(taps>=5){ taps=0; go("admin"); } }); }
 
@@ -1696,7 +1706,7 @@ window.addEventListener("hashchange",()=>{if(location.hash==="#admin")go("admin"
 window.__bingo={get S(){return S},showSticker,advance,layout,ITEMS,get LIST(){return LIST},get online(){return online},get ADMIN(){return ADMIN}};
 start();
 /* ---------- Updates: when a new version is published, reload (progress is saved on the phone and online) ---------- */
-const APP_VERSION = "2026-12-25.3";
+const APP_VERSION = "2026-12-25.4";
 let updating=false;
 async function checkUpdate(){
   if(updating||location.protocol!=="https:") return;
