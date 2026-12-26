@@ -50,5 +50,18 @@
   {"id":"my3px7dd","at":1798247147665,"op":"remove","t":"Coach throws the challenge flag","cards":true},
   {"id":"my3px7e7","at":1798247147695,"op":"remove","t":"Santa hat in the stands","cards":true},
   {"id":"my3px7f8","at":1798247147732,"op":"remove","t":"Snow at Mile High","cards":true},
-  {"id":"my3px7g5","at":1798247147765,"op":"remove","t":"Extra point is no good","cards":true}
+  {"id":"my3px7g5","at":1798247147765,"op":"remove","t":"Extra point is no good","cards":true},
+  {"id":"my4qdut2","at":1798308390710,"op":"remove","t":"Touchdown","cards":true},
+  {"id":"my4qdutx","at":1798308390741,"op":"remove","t":"Field Goal","cards":true},
+  {"id":"my4qduup","at":1798308390769,"op":"remove","t":"Interception","cards":true},
+  {"id":"my4qduvm","at":1798308390802,"op":"remove","t":"Fumble","cards":true},
+  {"id":"my4qduwd","at":1798308390829,"op":"remove","t":"Sack","cards":true},
+  {"id":"my4qdux5","at":1798308390857,"op":"remove","t":"Instant Replay","cards":true},
+  {"id":"my4qduy1","at":1798308390889,"op":"remove","t":"Flag on a kickoff/punt","cards":true},
+  {"id":"my4qduyu","at":1798308390918,"op":"remove","t":"Two-point conversion","cards":true},
+  {"id":"my4qduzk","at":1798308390944,"op":"remove","t":"Coach's challenge","cards":true},
+  {"id":"my4qdv0b","at":1798308390971,"op":"remove","t":"Santa hat in the crowd","cards":true},
+  {"id":"my4qdv11","at":1798308390997,"op":"remove","t":"Snow on the field","cards":true},
+  {"id":"my4qdv1v","at":1798308391027,"op":"remove","t":"Kicker misses an extra point","cards":true},
+  {"id":"my4qdv2ls","at":1798308391053,"op":"remove","t":"Last second game winner","cards":true}
 ]}
