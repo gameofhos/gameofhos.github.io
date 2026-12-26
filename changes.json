@@ -38,5 +38,17 @@
   {"id":"my3llwwo","at":1798239902424,"op":"add","t":"Snow at Mile High","cat":"Football","who":"away"},
   {"id":"my3llwxg","at":1798239902452,"op":"add","t":"Extra point is no good","cat":"Football","who":"away"},
   {"id":"my3llwyak","at":1798239902482,"op":"add","t":"Stay up for the Broncos game","cat":"Our Day","pack":"keep"},
-  {"id":"my3llwybk","at":1798239902483,"op":"add","t":"Broncos touchdown after midnight","cat":"Our Day","pack":"keep"}
+  {"id":"my3llwybk","at":1798239902483,"op":"add","t":"Broncos touchdown after midnight","cat":"Our Day","pack":"keep"},
+  {"id":"my3px75t","at":1798247147393,"op":"remove","t":"Either team scores a touchdown","cards":true},
+  {"id":"my3px76x","at":1798247147433,"op":"remove","t":"Either team kicks a field goal","cards":true},
+  {"id":"my3px77z","at":1798247147471,"op":"remove","t":"Quarterback gets sacked","cards":true},
+  {"id":"my3px78y","at":1798247147506,"op":"remove","t":"Refs go to the replay","cards":true},
+  {"id":"my3px79u","at":1798247147538,"op":"remove","t":"Someone throws an interception","cards":true},
+  {"id":"my3px7aq","at":1798247147570,"op":"remove","t":"Someone fumbles","cards":true},
+  {"id":"my3px7bk","at":1798247147600,"op":"remove","t":"Flag on a kick return","cards":true},
+  {"id":"my3px7cf","at":1798247147631,"op":"remove","t":"Team goes for two","cards":true},
+  {"id":"my3px7dd","at":1798247147665,"op":"remove","t":"Coach throws the challenge flag","cards":true},
+  {"id":"my3px7e7","at":1798247147695,"op":"remove","t":"Santa hat in the stands","cards":true},
+  {"id":"my3px7f8","at":1798247147732,"op":"remove","t":"Snow at Mile High","cards":true},
+  {"id":"my3px7g5","at":1798247147765,"op":"remove","t":"Extra point is no good","cards":true}
 ]}
