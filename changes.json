@@ -74,5 +74,6 @@
   {"id":"my4xkh6y","at":1798320456970,"op":"add","t":"Coach's challenge","cat":"Football"},
   {"id":"my4xkh7y","at":1798320457006,"op":"add","t":"Santa hat in the crowd","cat":"Football"},
   {"id":"my4xkh8t","at":1798320457037,"op":"add","t":"Snow on the field","cat":"Football"},
-  {"id":"my4xkh9o","at":1798320457068,"op":"add","t":"Kicker misses an extra point","cat":"Football"}
+  {"id":"my4xkh9o","at":1798320457068,"op":"add","t":"Kicker misses an extra point","cat":"Football"},
+  {"id":"my4ycech","at":1798321759649,"op":"add","t":"Chase the dogs with the AT-AT","cat":"Around the House","who":"home","cards":true}
 ]}
