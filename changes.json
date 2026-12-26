@@ -63,5 +63,16 @@
   {"id":"my4qdv0b","at":1798308390971,"op":"remove","t":"Santa hat in the crowd","cards":true},
   {"id":"my4qdv11","at":1798308390997,"op":"remove","t":"Snow on the field","cards":true},
   {"id":"my4qdv1v","at":1798308391027,"op":"remove","t":"Kicker misses an extra point","cards":true},
-  {"id":"my4qdv2ls","at":1798308391053,"op":"remove","t":"Last second game winner","cards":true}
+  {"id":"my4xkgzu","at":1798320456714,"op":"add","t":"Touchdown","cat":"Football","cards":true},
+  {"id":"my4xkh0v","at":1798320456751,"op":"add","t":"Field Goal","cat":"Football","cards":true},
+  {"id":"my4xkh1r","at":1798320456783,"op":"add","t":"Sack","cat":"Football","cards":true},
+  {"id":"my4xkh2n","at":1798320456815,"op":"add","t":"Instant Replay","cat":"Football","cards":true},
+  {"id":"my4xkh3g","at":1798320456844,"op":"add","t":"Interception","cat":"Football"},
+  {"id":"my4xkh4c","at":1798320456876,"op":"add","t":"Fumble","cat":"Football"},
+  {"id":"my4xkh57","at":1798320456907,"op":"add","t":"Flag on a kickoff/punt","cat":"Football"},
+  {"id":"my4xkh63","at":1798320456939,"op":"add","t":"Two-point conversion","cat":"Football"},
+  {"id":"my4xkh6y","at":1798320456970,"op":"add","t":"Coach's challenge","cat":"Football"},
+  {"id":"my4xkh7y","at":1798320457006,"op":"add","t":"Santa hat in the crowd","cat":"Football"},
+  {"id":"my4xkh8t","at":1798320457037,"op":"add","t":"Snow on the field","cat":"Football"},
+  {"id":"my4xkh9o","at":1798320457068,"op":"add","t":"Kicker misses an extra point","cat":"Football"}
 ]}
