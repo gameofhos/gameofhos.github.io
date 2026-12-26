@@ -75,5 +75,19 @@
   {"id":"my4xkh7y","at":1798320457006,"op":"add","t":"Santa hat in the crowd","cat":"Football"},
   {"id":"my4xkh8t","at":1798320457037,"op":"add","t":"Snow on the field","cat":"Football"},
   {"id":"my4xkh9o","at":1798320457068,"op":"add","t":"Kicker misses an extra point","cat":"Football"},
-  {"id":"my4ycech","at":1798321759649,"op":"add","t":"Chase the dogs with the AT-AT","cat":"Around the House","who":"home","cards":true}
+  {"id":"my4ycech","at":1798321759649,"op":"add","t":"Chase the dogs with the AT-AT","cat":"Around the House","who":"home","cards":true},
+  {"id":"my4z3uxr","at":1798323040863,"op":"remove","t":"Zoe and Austin call in","cards":true},
+  {"id":"my4z3uyq","at":1798323040898,"op":"remove","t":"Someone's frozen on the call","cards":true},
+  {"id":"my4z3uzm","at":1798323040930,"op":"remove","t":"You're on mute!","cards":true},
+  {"id":"my4z3v0k","at":1798323040964,"op":"remove","t":"What time is it there?","cards":true},
+  {"id":"my4z3v1i","at":1798323040998,"op":"remove","t":"Someone does the time zone math wrong","cards":true},
+  {"id":"my4z3v2g","at":1798323041032,"op":"remove","t":"Get a video from Switzerland","cards":true},
+  {"id":"my4z3v3c","at":1798323041064,"op":"remove","t":"Get a picture from the top of a mountain","cards":true},
+  {"id":"my4z3v49","at":1798323041097,"op":"remove","t":"Zoe and Austin land in Tenerife","cards":true},
+  {"id":"my4z3v57","at":1798323041131,"op":"remove","t":"Send Switzerland a video of a present being opened","cards":true},
+  {"id":"my4z3v66","at":1798323041166,"op":"remove","t":"Send Switzerland a sing-along video","cards":true},
+  {"id":"my4z3v73","at":1798323041199,"op":"remove","t":"Someone is jealous of their trip","cards":true},
+  {"id":"my4z3v7z","at":1798323041231,"op":"remove","t":"Toast to Zoe and Austin","cards":true},
+  {"id":"my4z3v8u","at":1798323041262,"op":"remove","t":"Say good night to Switzerland in the afternoon","cards":true},
+  {"id":"swisskeep1","at":1798323041271,"op":"pack","name":"keep-calls","for":["zoe","zoey","austin"],"n":-1,"cat":"Calling Home","items":[{"t":"Someone's frozen on the call"},{"t":"You're on mute!","q":1},{"t":"What time is it there?","q":1}]}
 ]}
